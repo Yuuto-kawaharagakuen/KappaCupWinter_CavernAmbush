@@ -22,6 +22,12 @@
 - ライセンス: CGTrader Royalty Free License（no AI）
 - ゲーム用に変更: 縮尺と向きの調整、マテリアルの差し替え（ambientCG の Metal046B / Leather026）
 
+### Pistol（盾持ち兵のハンドガン）
+- 作者: loafbrr_1
+- 配布元: https://opengameart.org/content/pistol-5
+- ライセンス: CC0
+- ゲーム用に変更: 盾持ち兵の右手の骨に結合
+
 ### Poly Haven（アジトの小物）
 - 配布元: https://polyhaven.com/ （CC0）
 - ammo_box / wooden_military_crate / old_military_crate / stick_grenade / machete / hand_truck / large_castle_door / stone_fire_pit / brass_pot_01 / pot_enamel_01 / ceramic_pot / wooden_bucket_01 / wooden_stool_02 / small_wooden_table_01 / wooden_bookshelf_worn / bolt_action_rifle_7_62 / wooden_handle_saber / wicker_basket_01 / dry_branches_medium_01

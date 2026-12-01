@@ -75,6 +75,7 @@ x64/
 
 # 購入・配布元ライセンスの元データ（公開リポジトリに上げない）
 MaxData/Swat.max
+MaxData/SwatShield.max
 MaxData/M4.max
 MaxData/textures/swat/
 MaxData/textures/m4/
@@ -87,3 +88,4 @@ MaxData/textures/boss/
 Game/Assets/sound/
 k2Engine 被写界深度ガイド.md
 tools/video/
+Game/Capture/

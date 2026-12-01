@@ -11,7 +11,13 @@
 	local texDir = projDir + "MaxData\\textures\\swat\\"
 	local outFile = projDir + "MaxData\\Swat.max"
 	local fxFile = "C:\\my\\02_Git\\01_k2Engine\\GameTemplate\\tools\\3dsMaxShader\\k2EngineShader.fx"
-	global g_swatReport = createFile (projDir + "MaxData\\swat_report.txt")
+	global g_isShieldVariant = ((maxOps.mxsCmdLineArgs)[#variant] == "shield")
+	global g_shieldStride = 1.0
+	local shieldHandForward = 26.0
+	local shieldHandDrop = 17.0
+	local pistolFile =(systemTools.getEnvVariable "USERPROFILE") + "\\Downloads\\OpenGameArt\\Pistol\\FBX\\Pistol_Frame.fbx"
+	if g_isShieldVariant then outFile = projDir + "MaxData\\SwatShield.max"
+	global g_swatReport = createFile (projDir + (if g_isShieldVariant then "MaxData\\swat_shield_report.txt" else "MaxData\\swat_report.txt"))
 
 	FBXImporterSetParam "Animation" true
 	FBXImporterSetParam "Skin" true
@@ -31,10 +37,20 @@
 
 	local body = getNodeByName "sol_8_low"
 	local mm = Multimaterial numsubs:4 name:"M_Swat"
-	mm.materialList[1] = makeMaterial "M_SwatBody" "Swat_Body_Color.PNG" "Swat_Body_Normal.PNG"
-	mm.materialList[2] = makeMaterial "M_SwatHeadGear" "Swat_HeadGear_Color.PNG" "Swat_HeadGear_Normal.PNG"
-	mm.materialList[3] = makeMaterial "M_SwatEyelashes" "Swat_HeadGear_Color.PNG" "Swat_HeadGear_Normal.PNG"
-	mm.materialList[4] = makeMaterial "M_SwatGun" "Swat_KSVR_Color.PNG" "Swat_KSVR_Normal.PNG"
+	if g_isShieldVariant then
+	(
+		mm.materialList[1] = makeMaterial "M_SwatSBody" "SwatS_Body_Color.png" "Swat_Body_Normal.PNG"
+		mm.materialList[2] = makeMaterial "M_SwatSHeadGear" "SwatS_HeadGear_Color.png" "Swat_HeadGear_Normal.PNG"
+		mm.materialList[3] = makeMaterial "M_SwatSEyelashes" "SwatS_HeadGear_Color.png" "Swat_HeadGear_Normal.PNG"
+		mm.materialList[4] = makeMaterial "M_SwatSPistol" "SwatS_Pistol_Color.png" "SwatS_Pistol_Normal.png"
+	)
+	else
+	(
+		mm.materialList[1] = makeMaterial "M_SwatBody" "Swat_Body_Color.PNG" "Swat_Body_Normal.PNG"
+		mm.materialList[2] = makeMaterial "M_SwatHeadGear" "Swat_HeadGear_Color.PNG" "Swat_HeadGear_Normal.PNG"
+		mm.materialList[3] = makeMaterial "M_SwatEyelashes" "Swat_HeadGear_Color.PNG" "Swat_HeadGear_Normal.PNG"
+		mm.materialList[4] = makeMaterial "M_SwatGun" "Swat_KSVR_Color.PNG" "Swat_KSVR_Normal.PNG"
+	)
 	body.material = mm
 
 	local gunRoot = getNodeByName "topGun_low"
@@ -60,6 +76,42 @@
 	local sk = body.modifiers[#Skin]
 	local hand = getNodeByName "mixamorig:RightHand"
 	local bindTM = skinUtils.GetBoneBindTM body hand
+	local muzzleRest = [0, 0, 0]
+	if g_isShieldVariant then
+	(
+		delete gun
+		FBXImporterSetParam "Mode" #create
+		FBXImporterSetParam "Animation" false
+		FBXImporterSetParam "Skin" false
+		importFile pistolFile #noPrompt using:FBXIMP
+		local pRoot = getNodeByName "Pistol_Frame"
+		local pParts = #(pRoot)
+		for c in pRoot.children do append pParts c
+		gun = copy pRoot
+		gun.parent = undefined
+		convertToPoly gun
+		for i = 2 to pParts.count do
+		(
+			local c = copy pParts[i]
+			c.parent = undefined
+			convertToPoly c
+			polyop.attach gun c
+		)
+		for p in pParts do delete p
+		polyop.setFaceMatID gun #all 4
+		local fwd = normalize (gunBarrel - gunStock)
+		local upR = gunBackSight - gunStock
+		upR = normalize (upR - fwd * (dot upR fwd))
+		local side = normalize (cross upR fwd)
+		local handPos = hand.transform.translationPart
+		local midPos = (getNodeByName "mixamorig:RightHandMiddle1").transform.translationPart
+		local fist = handPos + (midPos - handPos) * 0.8
+		local pistolTM = matrix3 fwd side upR [0, 0, 0]
+		pistolTM.translation = fist - [0.5, 0, -1.0] * pistolTM
+		gun.transform = gun.transform * pistolTM
+		muzzleRest = [19.4, 0, 8.1] * pistolTM
+		format "pistol fist:% muzzle:%\n" fist muzzleRest to:g_swatReport
+	)
 	local gunCheckPos = polyop.getVert gun 1
 	format "hand now:%\nhand bind:%\n" hand.transform bindTM to:g_swatReport
 	gun.transform = gun.transform * (inverse hand.transform) * bindTM
@@ -190,11 +242,41 @@
 	global g_bonesList = bonesList
 	local spineIdx = findBone "mixamorig:Spine1"
 	local armChains = #()
-	for side in #(#(#("mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand"), [-1.0, 0.0, -1.0]), #(#("mixamorig:LeftArm", "mixamorig:LeftForeArm", "mixamorig:LeftHand"), [1.0, 0.3, -1.0])) do
+	local muzzleLocal = [0, 0, 0]
+	global g_kickAngle = 0.0
+	if g_isShieldVariant then
 	(
-		local idx = for n in side[1] collect findBone n
-		local handLocal = rest[idx[3]] * gunX * (inverse rest[spineIdx])
-		append armChains #(idx, handLocal, side[2])
+		local rIdx = for n in #("mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand") collect findBone n
+		local lIdx = for n in #("mixamorig:LeftArm", "mixamorig:LeftForeArm", "mixamorig:LeftHand") collect findBone n
+		local rShoulder = rest[rIdx[1]].translationPart
+		local lShoulder = rest[lIdx[1]].translationPart
+		local reach = (distance rShoulder rest[rIdx[2]].translationPart) + (distance rest[rIdx[2]].translationPart rest[rIdx[3]].translationPart)
+		local rHandPos = rest[rIdx[3]].translationPart
+		local lHandPos = rest[lIdx[3]].translationPart
+		local rAimT = rShoulder + (normalize [-0.34, -1.0, -0.08]) * (reach * 0.95)
+		local rAimW = rest[rIdx[3]] * (transMatrix (-rHandPos)) * yawM * pitchM * (transMatrix rAimT)
+		local lowTilt = rotateXMatrix 35.0
+		if (normalize ([0, -1, 0] * lowTilt)).z > 0.0 then lowTilt = rotateXMatrix -35.0
+		g_kickAngle = 14.0
+		if (normalize ([0, -1, 0] * (rotateXMatrix g_kickAngle))).z < 0.0 then g_kickAngle = -14.0
+		local rLowT = rShoulder + [-13.0, -20.0, -42.0]
+		local rLowW = rest[rIdx[3]] * (transMatrix (-rHandPos)) * yawM * pitchM * lowTilt * (transMatrix rLowT)
+		local lHoldT = [12.0, lShoulder.y - shieldHandForward, lShoulder.z - shieldHandDrop]
+		local lHoldW = rest[lIdx[3]] * (transMatrix (-lHandPos)) * yawM * pitchM * (transMatrix lHoldT)
+		local spineInv = inverse rest[spineIdx]
+		append armChains #(rIdx, rAimW * spineInv, [-1.0, 0.0, -1.0], rLowW * spineInv, true)
+		append armChains #(lIdx, lHoldW * spineInv, [1.0, 0.3, -1.0], lHoldW * spineInv, false)
+		muzzleLocal = muzzleRest * (inverse rest[rIdx[3]])
+		format "shoulders R:% L:% reach:%\naim hand:% low hand:% shield hand:%\nmuzzle aim:%\n" rShoulder lShoulder reach rAimT rLowT lHoldT (muzzleLocal * rAimW) to:g_swatReport
+	)
+	else
+	(
+		for side in #(#(#("mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand"), [-1.0, 0.0, -1.0]), #(#("mixamorig:LeftArm", "mixamorig:LeftForeArm", "mixamorig:LeftHand"), [1.0, 0.3, -1.0])) do
+		(
+			local idx = for n in side[1] collect findBone n
+			local handLocal = rest[idx[3]] * gunX * (inverse rest[spineIdx])
+			append armChains #(idx, handLocal, side[2])
+		)
 	)
 	global g_armChains = armChains
 
@@ -255,17 +337,18 @@
 		else if clip == #walk then
 		(
 			local ph = 360.0 * t / 32.0
+			local stride = if ::g_isShieldVariant then ::g_shieldStride else 1.0
 			case name of
 			(
-				"mixamorig:Hips": (pz = 1.5 * (cos (2.0 * ph)) - 1.5; rz = 4.0 * sin ph)
+				"mixamorig:Hips": (pz = 1.5 * stride * (cos (2.0 * ph)) - 1.5 * stride; rz = 4.0 * stride * sin ph)
 				"mixamorig:Spine": rx = 3.0
-				"mixamorig:Spine1": rz = -4.0 * sin ph
-				"mixamorig:LeftUpLeg": rx = -22.0 * sin ph
-				"mixamorig:RightUpLeg": rx = 22.0 * sin ph
-				"mixamorig:LeftLeg": rx = 6.0 + 32.0 * (amax 0.0 (cos ph))
-				"mixamorig:RightLeg": rx = 6.0 + 32.0 * (amax 0.0 (-(cos ph)))
-				"mixamorig:LeftFoot": rx = -8.0 * (amax 0.0 (cos ph))
-				"mixamorig:RightFoot": rx = -8.0 * (amax 0.0 (-(cos ph)))
+				"mixamorig:Spine1": rz = -4.0 * stride * sin ph
+				"mixamorig:LeftUpLeg": rx = -22.0 * stride * sin ph
+				"mixamorig:RightUpLeg": rx = 22.0 * stride * sin ph
+				"mixamorig:LeftLeg": rx = 6.0 + 32.0 * stride * (amax 0.0 (cos ph))
+				"mixamorig:RightLeg": rx = 6.0 + 32.0 * stride * (amax 0.0 (-(cos ph)))
+				"mixamorig:LeftFoot": rx = -8.0 * stride * (amax 0.0 (cos ph))
+				"mixamorig:RightFoot": rx = -8.0 * stride * (amax 0.0 (-(cos ph)))
 			)
 		)
 		else if clip == #shoot then
@@ -356,12 +439,20 @@
 						m = m * (transMatrix (-p)) * (rotateXMatrix ofs[1]) * (rotateZMatrix ofs[2]) * (transMatrix p)
 					)
 					if ofs[3] != 0.0 or ofs[4] != 0.0 then m.translation = m.translation + [0, ofs[4], ofs[3]]
-					if isAim then
+					if isAim or (g_isShieldVariant and c[1] != #death) then
 					(
 						for ch in armChains where ch[1][1] == i do
 						(
 							local idx = ch[1]
-							local handW = ch[2] * world[spineIdx]
+							local handW = (if g_isShieldVariant and not isAim then ch[4] else ch[2]) * world[spineIdx]
+							if g_isShieldVariant and ch[5] and c[1] == #shoot then
+							(
+								local t = f - c[2]
+								local kick = if t < 1 then t else exp (-(t - 1) / 2.0)
+								local hp = handW.translationPart
+								local km = rotateXMatrix (g_kickAngle * kick)
+								handW = handW * (transMatrix (-hp)) * km * (transMatrix hp)
+							)
 							local target = handW.translationPart
 							local aPos = m.translationPart
 							local foreW0 = localTM[idx[2]] * m
@@ -381,6 +472,80 @@
 	format "bones:% clips written\n" bonesList.count to:g_swatReport
 
 	body.name = "SwatSoldier"
+	if g_isShieldVariant then
+	(
+		body.name = "SwatShield"
+		sliderTime = 0
+		fn makeHelper helperName parentName localPos =
+		(
+			local par = getNodeByName parentName
+			local p = Point name:helperName size:5
+			p.transform = (transMatrix localPos) * (at time 0 par.transform)
+			p.parent = par
+			p
+		)
+		makeHelper "SoldierMuzzle" "mixamorig:RightHand" muzzleLocal
+		local holdHandTM = at time 500 (getNodeByName "mixamorig:LeftHand").transform
+		local holdPalm = (holdHandTM.translationPart + (at time 500 (getNodeByName "mixamorig:LeftHandMiddle1").transform.translationPart)) * 0.5
+		format "palm offset from wrist:%\n" (holdPalm - holdHandTM.translationPart) to:g_swatReport
+		makeHelper "ShieldMount" "mixamorig:LeftHand" ((holdPalm - [0.0, 8.4, 53.0]) * (inverse holdHandTM))
+		local probes = #(
+			#("mixamorig:LeftLeg", 7.0), #("mixamorig:RightLeg", 7.0),
+			#("mixamorig:LeftFoot", 6.0), #("mixamorig:RightFoot", 6.0),
+			#("mixamorig:LeftToeBase", 5.0), #("mixamorig:RightToeBase", 5.0),
+			#("mixamorig:LeftUpLeg|mixamorig:LeftLeg", 9.0), #("mixamorig:RightUpLeg|mixamorig:RightLeg", 9.0),
+			#("mixamorig:LeftLeg|mixamorig:LeftFoot", 7.0), #("mixamorig:RightLeg|mixamorig:RightFoot", 7.0),
+			#("mixamorig:Spine2", 16.0), #("mixamorig:Spine1", 15.0), #("mixamorig:Head", 13.0),
+			#("mixamorig:LeftForeArm", 5.0), #("mixamorig:LeftArm|mixamorig:LeftForeArm", 6.0),
+			#("mixamorig:RightForeArm", 5.0), #("mixamorig:RightHand", 5.0), #("mixamorig:RightArm|mixamorig:RightForeArm", 6.0),
+			#("mixamorig:RightForeArm|mixamorig:RightHand", 5.0), #("SoldierMuzzle", 2.0)
+		)
+		fn probePos spec t =
+		(
+			local parts = filterString spec "|"
+			local a = at time t (getNodeByName parts[1]).transform.translationPart
+			if parts.count == 1 then a else (a + (at time t (getNodeByName parts[2]).transform.translationPart)) * 0.5
+		)
+		fn shieldBackY localX =
+		(
+			local d = (abs localX) - 18.0
+			2.4 + (if d > 0.0 then d * (tan 30.0) else 0.0)
+		)
+		local worst = 1.0e9
+		local worstText = ""
+		local gripWorst = 0.0
+		for pr in probes do for part in (filterString pr[1] "|") where (getNodeByName part) == undefined do format "MISSING %\n" part to:g_swatReport
+		probes = for pr in probes where (for part in (filterString pr[1] "|") where (getNodeByName part) == undefined collect part).count == 0 collect pr
+		try (
+		for c in #(#(0, 59), #(100, 131), #(200, 209), #(400, 489), #(500, 529)) do
+		(
+			for t = c[1] to c[2] do
+			(
+				local mount = at time t (getNodeByName "ShieldMount").transform.translationPart
+				for pr in probes do
+				(
+					local p = (probePos pr[1] t) - mount
+					if (abs p.x) < 29.3 + pr[2] and p.z > -pr[2] and p.z < 112.0 + pr[2] then
+					(
+						local clear = p.y - (shieldBackY (amax -29.3 (amin 29.3 p.x))) - pr[2]
+						if clear < worst then (worst = clear; worstText = pr[1] + " t:" + (t as string))
+						if clear < 0.0 then format "HIT % t:% clear:%\n" pr[1] t clear to:g_swatReport
+					)
+				)
+				local lh = at time t (getNodeByName "mixamorig:LeftHand").transform.translationPart
+				local lm = at time t (getNodeByName "mixamorig:LeftHandMiddle1").transform.translationPart
+				local palm = (lh + lm) * 0.5 - mount
+				local grip = distance palm [0.0, 8.4, 53.0]
+				if grip > gripWorst then gripWorst = grip
+			)
+		)
+		format "shield clearance worst:% at % / palm-grip max distance:%\n" worst worstText gripWorst to:g_swatReport
+		) catch (format "CHECK ERROR: %\n" (getCurrentException()) to:g_swatReport)
+		for t in #(0, 500, 205) do
+		(
+			format "t:% muzzle:% mount:% lhand:%\n" t (at time t (getNodeByName "SoldierMuzzle").transform.translationPart) (at time t (getNodeByName "ShieldMount").transform.translationPart) (at time t (getNodeByName "mixamorig:LeftHand").transform.translationPart) to:g_swatReport
+		)
+	)
 	close g_swatReport
 	sliderTime = 0
 	saveMaxFile outFile quiet:true

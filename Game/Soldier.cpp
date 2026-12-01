@@ -19,6 +19,17 @@ namespace
 		"Assets/animData/Swat_Look.tka",
 		"Assets/animData/Swat_Aim.tka",
 	};
+	const char* const SHIELD_SOLDIER_MODEL_PATH = "Assets/modelData/SwatShield.tkm";
+	const char* const SHIELD_ANIMATION_PATHS[] = {
+		"Assets/animData/SwatShield_Idle.tka",
+		"Assets/animData/SwatShield_Walk.tka",
+		"Assets/animData/SwatShield_Shoot.tka",
+		"Assets/animData/SwatShield_Death.tka",
+		"Assets/animData/SwatShield_Look.tka",
+		"Assets/animData/SwatShield_Aim.tka",
+	};
+	const wchar_t* const MUZZLE_BONE = L"SoldierMuzzle";
+	const wchar_t* const SHIELD_MOUNT_BONE = L"ShieldMount";
 	const float DEATH_ANIMATION_TIME = 48.0f / 30.0f;
 	const float DEATH_BLEND_TIME = 0.1f;
 	const float STUCK_MOVE_RATE = 0.25f;
@@ -191,15 +202,18 @@ Soldier::~Soldier()
 
 void Soldier::OnStart()
 {
+	bool isShield = m_type == enType_Shield;
 	for (int i = 0; i < enAnimationClip_Num; i++) {
-		m_animationClips[i].Load(ANIMATION_PATHS[i]);
+		m_animationClips[i].Load(isShield ? SHIELD_ANIMATION_PATHS[i] : ANIMATION_PATHS[i]);
 		m_animationClips[i].SetLoopFlag(i != enAnimationClip_Shoot && i != enAnimationClip_Death);
 	}
 	const TypeParam& param = GetTypeParam(m_type);
-	InitBase(MODEL_PATH, param.maxHp, CAPSULE_RADIUS, CAPSULE_HEIGHT, m_animationClips, enAnimationClip_Num);
+	InitBase(isShield ? SHIELD_SOLDIER_MODEL_PATH : MODEL_PATH, param.maxHp, CAPSULE_RADIUS, CAPSULE_HEIGHT, m_animationClips, enAnimationClip_Num);
 	m_modelScale = param.modelScale;
 	m_grenadeTimer = CAPTAIN_GRENADE_FIRST_DELAY;
-	if (m_type == enType_Shield) {
+	m_muzzleBoneId = m_model.FindBoneID(MUZZLE_BONE);
+	if (isShield) {
+		m_shieldMountBoneId = m_model.FindBoneID(SHIELD_MOUNT_BONE);
 		InitShield();
 	}
 	m_player = FindGO<Player>(ObjectName::PLAYER);
@@ -721,6 +735,9 @@ void Soldier::Shoot()
 	Vector3 right = { cosf(yawRad), 0.0f, -sinf(yawRad) };
 	Vector3 muzzle = m_position + forward * MUZZLE_FORWARD + right * MUZZLE_RIGHT;
 	muzzle.y += MUZZLE_HEIGHT;
+	if (m_muzzleBoneId >= 0) {
+		muzzle = GetBonePosition(m_muzzleBoneId);
+	}
 
 	Vector3 direction = GetPlayerAimPosition() - muzzle;
 	direction.Normalize();
@@ -874,11 +891,20 @@ void Soldier::UpdateShield()
 	Vector3 right = { cosf(yawRad), 0.0f, -sinf(yawRad) };
 	Vector3 position = m_position + forward * SHIELD_FORWARD + right * SHIELD_SIDE;
 	position.y += SHIELD_HEIGHT;
+	if (m_shieldMountBoneId >= 0) {
+		position = GetBonePosition(m_shieldMountBoneId);
+	}
 	Quaternion rotation;
 	rotation.SetRotationDegY(m_yaw);
 	m_shield.SetPosition(position);
 	m_shield.SetRotation(rotation);
 	m_shield.Update();
+}
+
+Vector3 Soldier::GetBonePosition(int boneId) const
+{
+	const Matrix& world = m_model.GetBone(boneId)->GetWorldMatrix();
+	return { world.m[3][0], world.m[3][1], world.m[3][2] };
 }
 
 void Soldier::UpdateLean(float deltaTime)

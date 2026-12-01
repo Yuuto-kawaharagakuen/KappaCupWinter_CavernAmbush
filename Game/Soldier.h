@@ -106,6 +106,7 @@ private:
 	void UpdateFootstep(bool isWalking, float animationSpeed);
 	Vector3 GetEyePosition() const;
 	Vector3 GetPlayerAimPosition() const;
+	Vector3 GetBonePosition(int boneId) const;
 
 	Player* m_player = nullptr;
 	AnimationClip m_animationClips[enAnimationClip_Num];
@@ -142,6 +143,8 @@ private:
 
 	EnType m_type = enType_Normal;
 	ModelRender m_shield;
+	int m_shieldMountBoneId = -1;
+	int m_muzzleBoneId = -1;
 	mutable bool m_isShieldHit = false;
 	EnCoverPhase m_coverPhase = enCoverPhase_None;
 	Vector3 m_coverPosition = Vector3::Zero;
