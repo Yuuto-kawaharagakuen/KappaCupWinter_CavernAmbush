@@ -26,12 +26,13 @@
 - ステージ1 → ステージ2（隊長がカギを落とす）→ ボス部屋（ジェットパックで浮遊するボス）
   - ステージ1とステージ2は、門の横から入る潜ったときだけ通れる抜け道でつながっていて、兵士を倒さなくても行き来できる（ステージ2からも同じ道で戻れる）。抜け道は途中で3つに分かれ、正解の1本だけがステージ2に続く（ほかは行き止まり）
   - ボス部屋に入るには、ステージ1・2の兵士を全員倒し、さらに隊長のカギを持っている必要がある
-  - ステージ1の正解の抜け道の奥（`StageExit`）に潜って着くとステージ2へ。ステージ2の奥の扉（`BossDoor`）に浮上して近づくとボス部屋へ（今はカギと全滅の条件なし。戻る抜け道の出口 `StageBack` は置いただけ）
+  - ステージ1の正解の抜け道の奥（`StageExit`）に潜って着くとステージ2へ。ステージ2の奥の扉（`BossDoor`）に浮上して近づくとボス部屋へ（ステージ1・2の兵士が全滅していて、隊長のカギを持っているときだけ。足りないときは画面にメッセージ）。ステージ2の戻る抜け道の出口（`StageBack`）に潜って着くとステージ1へ戻り、ステージ1の `StageExit` の位置に潜ったまま出る（着いてすぐ戻らないよう、出口から300離れるまでは反応しない）
   - ステージ2は、ステージ1から来た抜け道（戻る道）の中で潜ったまま始まり、そこから出てきて攻略を始める（tkl の Point `PlayerStartDive`、`Player::SetStartDiving`）
   - ステージ2: 賊の本拠地の奥。大きな広間＋周りの部屋（入口・兵舎・倉庫・北東の部屋・隊長の部屋）、部屋どうしをつなぐ潜ったときだけ通れる抜け道が2本
   - ボス部屋は別のマップ（`BossRoom.tkl`）。扉を通ると暗転してムービーを流し、その間に読み込む（ムービーはまだ）。ボス部屋で倒れたらリトライはできず、タイトルへ戻るだけ（`GameFlow::CanRetry`）
   - リトライは倒れたステージの最初から（ステージ1には戻らない）。合計タイムには倒れるまでの時間も足す（`GameFlow::AddPlayTime`）
   - 隊長: 雑魚兵の基本の動きに加えて、グレネードと物陰からのリーン撃ちを使う（雑魚兵と別種類として数えるため）
+  - 倒した兵士はステージを移っても生き返らない（`GameFlow` がステージごとに覚える。リトライすると、そのステージに入ったときの状態とカギの有無に戻る）。兵士の配置は `Game.cpp` の `STAGE1_SOLDIERS`・`STAGE2_SOLDIERS`（ワールド座標と種類）。隊長を倒すとカギ（`KeyItem`）を落とし、近づくと拾う
   - 雑魚兵はグレネードを使わない
   - ボス: 基本ずっと空中に浮いてライフルで撃つ。たまにグレネードを連続で投げる。プレイヤーはそれまでと同じくオブジェクトに隠れ、潜行も使いながら下から撃つ
   - ボス部屋での1対1では、前半はジェットパックで空中から攻撃し、HPが半分になるとジェットパックが不調・故障するムービーを入れて、そこから地上戦にする（ステージ1に仮置きしている間は入れない）
@@ -87,13 +88,25 @@
 - 書き出し後にできる `MaxData\export_report.txt` と `*_backup.max` は消す
 - プレイヤーの銃: `Downloads\m4a4.fbx` を `tools\3dsMax\MakeM4.ms` で `M4.max` にして `names:M4A4 flat:true` で書き出す（原点はスコープの接眼部、テクスチャは `MaxData\textures\m4\`）
 - 潜行中の砂の盛り上がり: `MakeSandMound.ms`（平たい楕円の盛り上がり＋前と横に押しのけた砂のふち＋ノイズのひび。後ろに長い。平らなつばの部分は削って、盛り上がっているところだけ残す（`keepHeight`）。`names:SandMound` で書き出す）。α版の形のまま使う。坂に合わせて傾ける処理・ふちの下に広がるすそ・まん丸の形・尾を引く形・小さなこぶを重ねて揺らす凹凸型・床と同じ UV と法線マップは試したが、どれも外した（2026-11-18）。MAXScript では `-(x)^2` が「(-x) の2乗」になるので、マイナスは `-1.0 * x * x` と書く
-- 潜る／浮上する切り替え（`Player::UpdateCamera`）は 1.6 秒（`CAMERA_BLEND_TIME`。0.8 秒は速すぎ、2.4 秒は遅すぎた）。潜るときは銃を浮上のときの逆の動きで下げて消す（進み具合 30% まで、`GUN_LOWER_RATE`。銃は沈む目線 `m_eyeHeight` に付いて動く）。始めから徐々に暗転し、進み具合 45〜55% は真っ暗、そこから明るくなる（`Player::GetSwitchDarkness`・`PlayerUI::UpdateSwitchFade`）。真っ暗の真ん中（時間順の進み具合 `GetSwitchProgress` の `SWITCH_CUT` 0.5）で一人称と三人称を切る。潜るときは一人称のまま目線が床まで沈み、切ったあと三人称のカメラが近くから後ろへ引き、盛り上がりがポンと出る（`EaseOutBack`）。浮上するときは盛り上がりが膨らんで揺れ、切った瞬間に砂が弾け、一人称の目線が床から跳ね上がる。切り替えの前後は小さく揺らす。暗転なしで一方向になめらかに移すだけの動きや、砂の画像で画面を覆う演出も試したが、今の形（暗転＋沈む／跳ね上がる動き）に落ち着いた
+- 潜る／浮上する切り替え（進み具合は `Player::UpdateSwitch`、カメラの動きは `PlayerCamera`。一人称・三人称の位置、沈む／跳ね上がる目線、揺れ、リーンの傾き、スコープのズーム、壁めり込み防止 `ResolveCollision`）は 1.6 秒（`CAMERA_BLEND_TIME`。0.8 秒は速すぎ、2.4 秒は遅すぎた）。潜るときは銃を浮上のときの逆の動きで下げて消す（進み具合 30% まで、`GUN_LOWER_RATE`。銃は沈む目線 `m_eyeHeight` に付いて動く）。始めから徐々に暗転し、進み具合 45〜55% は真っ暗、そこから明るくなる（`Player::GetSwitchDarkness`・`PlayerUI::UpdateSwitchFade`）。真っ暗の真ん中（時間順の進み具合 `GetSwitchProgress` の `SWITCH_CUT` 0.5）で一人称と三人称を切る。潜るときは一人称のまま目線が床まで沈み、切ったあと三人称のカメラが近くから後ろへ引き、盛り上がりがポンと出る（`EaseOutBack`）。浮上するときは盛り上がりが膨らんで揺れ、切った瞬間に砂が弾け、一人称の目線が床から跳ね上がる。切り替えの前後は小さく揺らす。暗転なしで一方向になめらかに移すだけの動きや、砂の画像で画面を覆う演出も試したが、今の形（暗転＋沈む／跳ね上がる動き）に落ち着いた
 - 潜る／浮上するときの砂しぶきの粒: `MakeSandGrain.ms` で `SandGrain.max` → `names:SandGrain flat:true` で書き出す（テクスチャは床の砂と同じ）
 - 浮上するときに舞う砂ぼこり: `tools\MakeEffectTextures.ps1` が `FX_SandDust.png`（ふちがぼけた丸、アルファ付き）も作る → `MakeSandDust.ms` で `SandDust.max`（20×20 の板1枚、+Z 向き）→ `names:SandDust flat:true` で書き出す。ゲームでは `SandDust.fx`（半透明、色と透明度を定数バッファで粒ごとに渡す）で描き、毎フレームカメラに向ける
 - 銃口の光: `tools\MakeEffectTextures.ps1`（星形と炎のテクスチャ、`MaxData\textures\effects\`）→ `MakeMuzzleFlash.ms` で `MuzzleFlash.max` → `names:MuzzleFlash flat:true` で書き出す。原点は銃口で、+Z（Max の -Y）が撃つ向き。正面の星形の板1枚と十字に交わる炎の板2枚
 - 敵の弾: `tools\MakeAmmoTextures.ps1`（真鍮と銅のテクスチャ、`MaxData\textures\ammo\`）→ `MakeEnemyBullet.ms` で `Downloads\Ammos.fbx` の中くらいの弾（`Cylinder.001` と `Cone`）を `EnemyBullet.max` にして `names:EnemyBullet` で書き出す。長さ20、原点は弾の中心で、+Z（Max の -Y）が弾頭
 - 黒い穴のモデル（`MakeHole.ms`・`StageHole.tkm`）は今は使っていない
 - マップに置く小物（`Prop_*`）: `Downloads` の4つの FBX（砂袋の壁は ProOptimizer で頂点を12%に削減）を `MakeProps.ms` で `Props.max` にして `ExportTkm.ms` で書き出す（原点は底面の中心、テクスチャは `MaxData\textures\props\` から `-w 1024 -h 1024` を足して DDS にする。木箱・木樽は FBX にテクスチャが無いので `tools\MakePropTextures.ps1` で自作し、`MakeProps.ms` より先に実行する）。配置は `MakeStage1.ms` の `propClusters`（Point の名前が tkm の名前になり、当たり判定も付く）。木箱・樽・ドラム缶・携行缶は大きさをそろえず、Point の scale で 0.8〜1.25 倍にばらつかせる（`G_PROP_SCALE_MIN/MAX`、乱数の種は固定）
+- 武器庫の小物（Poly Haven、CC0）: `Downloads\PolyHaven\<名前>\` の 1K の FBX と `_diff_1k.jpg`・`_nor_dx_1k.jpg`（テクスチャは `MaxData\textures\props\` にコピーし、色は `-srgb`、法線は `-srgb` なしで DDS にする）を `MakeArmoryProps.ms` で `ArmoryProps.max` にして書き出す（`names:Prop_AmmoBox,Prop_StickGrenade,Prop_Machete,Prop_HandTruck,Prop_MilitaryCrate,Prop_AmmoCrate`。flat:true にするとファイルが倍以上になるので付けない）。実寸（cm）のまま使い、ProOptimizer で削る。手榴弾となたは寝かせる。`Prop_AmmoCrate` はふたの開いた古い軍用の木箱に弾薬缶7つと手榴弾2本を入れた1つのモデル（3つの材質）。配置はステージ1の抜け道の入口の前（`propClusters` の [3175, 420]）で、軍用の木箱を2段に積んで入口を正面から隠し、南の端（門の側）から回り込んで潜って入れるすき間を残す
+- アジトの生活感の小物（2026-11-30）: Poly Haven（CC0）の12点（`Downloads\PolyHaven\`、1K の FBX、法線は API の `nor_dx` の jpg を別に落とす）と、ambientCG（CC0）の布（`Downloads\ambientCG\Fabric085/061/036・Carpet016`）。`tools\MakeHideoutTextures.ps1` がテクスチャを `MaxData\textures\props\` にそろえ、じゅうたん（キリム風の柄を自作し、織り目を重ねる）・毛布・布・寝袋の色を作る → `MakeHideoutProps.ms` で `HideoutProps.max`（`Prop_FirePit/BrassPot/EnamelPot/CeramicPot/Bucket/Stool/Table/Shelf/Basket/Branches/Rifle/RifleLean/Saber/SaberLean/Rug/Blanket/Bedroll/Cloth`。立てかけた物は上端が自分の +Y（背中側）へ12°傾く。布は木の柱2本と横木に掛けた形。腰掛けは小さすぎたので2.3倍）。DDS は 1024 にそろえる
+  - 置き方: `propClusters` の回転に `"wall"` と書くと、近くの岩壁まで寄せて壁を背にする向きに回す（`wallPlacement`、`caveSDF` の傾きから求める。寄せる距離は62）。棚と布は必ず `"wall"` にする（布を部屋の真ん中に立てると、当たり判定で隠れ場所になる）
+  - 敷物と毛布（`Prop_Rug`・`Prop_Blanket`）は小物の Point にせず、ステージのスクリプトが床の高さに沿わせた形を作って1つのメッシュ `Drape_<ステージ名>` にまとめる（`DrapeCommon.ms` の `buildDrapeMesh`。床から3.5浮かせ、毛布はさらに上。中心の1点の高さに平らに置くと、床の起伏で半分砂に埋もれた）。書き出しは `ExportTkm.ms ... names:Drape_Stage1`（ステージ2も同じ）。ゲームでは当たり判定なしで読む。ステージ1のブロックで `filein` した先のグローバルは、先に `global` で宣言しておかないと未定義になる
+  - 武器は野営・寝床・台所の机・倉庫の木箱の上・樽の横にも置く（笠井の要望）。上に載せるのは高さが決まっている軍用の木箱（1段46・2段93）と机（53）だけ。樽と木箱は大きさがばらつくので立てかけるだけにする。立てかける物は、もたれる相手が自分の -Y 側（地図の下）にあるとき回転180
+  - たき火: 小物 `Prop_FirePit` と同じ位置に Point `Campfire` を置くと、`MuzzleFlash.tkm` を上向きにした炎3枚がゆれ、暖色のポイントライトがゆらぐ（`Stage::AddCampfire`・`UpdateCampfires`。色 (3.2,2.0,1.0)・範囲380。11/11 に外したオレンジのランプと同じ強さにすると全部が黄土色に染まるので弱くしてある）
+  - 当たり判定: 硬い物（たき火・机・棚・腰掛け・布・つぼ）は縦の箱、柔らかい物や小さい物（鍋・おけ・かご・薪・銃・刀・敷物・毛布・寝袋）は無し（`Stage.cpp`）
+  - 配置はセット担当とレベルデザイン担当の2つの AI の案と批評で決めた。ステージ1は寝床 [-2800,150]・たき火と野営 [-200,600]・台所 [-100,960]・武器の壁 [-450,-640]・見張りの休憩所 [1500,-330]・倉庫 [2800,-480]。ステージ2は入口の見張り所・たき火と野営 [-180,760]・台所 [-20,1000]・兵舎・武器庫 [920,-690]・食料庫 [-330,-1780]。潜る道・巡回の線・抜け道の口・ランプの真下（200以内）は避ける。広間の戦う場所の真ん中に敷物を置かない（潜ると盛り上がりが突き抜けて見える）
+- ステージ1の門（鉄の扉）: Poly Haven（CC0）の large_castle_door（`Downloads\PolyHaven\large_castle_door\`）の木の部分を、`tools\MakeIronDoorTexture.ps1` で rusty_metal_04 の錆びた鉄板に塗り替える（金具の部分は `_metal_1k.png` で見分けて元の色のまま。`MaxData\textures\props\Prop_IronDoor_diff.png`・`_nor.jpg`）→ `MakeIronDoor.ms` で `IronDoor.max`（扉の板だけ ProOptimizer で50%、原点は裏面の下の中心、+Z（Max の -Y）が正面）→ `MakeStage1.ms` が読み込んで `Gate_Stage1` にする（幅 `G_GATE_WIDTH` 260・高さ `G_GATE_HEIGHT` 340）。テクスチャは色だけ `-srgb`。現実の坑道や地下壕と同じく、扉は丸い岩に直接付けず、岩を掘った入口の奥の平らな壁に付ける: 洞窟の東の端を、`G_PORTAL_FACE_X`（3400）に向かって急に下がる凸凹の岩壁にし（`portalFaceCap`・`portalFaceX`、傾き `G_PORTAL_FACE_STEEP` 3）、そこに掘り込み `g_gateAlcove`（x 3250〜3480・半幅185、側面は少し揺らす `G_ALCOVE_SIDE_NOISE`、天井はアーチ `alcoveCeil`、床は平ら。`alcoveSDF`）を掘る。奥に扉を囲む岩の壁（まわりの岩に `G_HEADWALL_EMBED` 埋める）と扉の上の木の梁を置き、扉と一緒に `Gate_Stage1` の1つのメッシュ（材質3つ）にする。扉の手前の上にランタンを1つ吊るす。壁のモデルは Shell で洞窟の内側へ厚み40（ワールドで約43）が付くので、扉を囲む壁はその分と余裕（`G_SHELL_THICKNESS`・`G_HEADWALL_MARGIN`）だけ手前に置く（足りないと奥の岩が扉の前に出てふさぐ）。外した案: 洞窟の丸い天井の高さで扉の位置を決める（壁に埋まって見えた）、奥を平らな垂直の面にして四角い箱形に掘る（真四角すぎた）。天井の高さと掘り込みの地図は `stage_report.txt` の `gate profile`・`gate map`。ステージ2へ向かう抜け道の入口も、この岩壁に開く
+- 盾持ち兵の盾とカギ: `tools\MakeArmoryTextures.ps1`（盾の鉄板とカギの真鍮のテクスチャを `MaxData\textures\props\` に自作）→ `MakeShieldKey.ms` で `ShieldKey.max` → `names:Prop_RiotShield,Prop_Key`（盾は原点が底面の中心で +Z（Max の -Y）が正面、カギは原点が中心付近）。テクスチャは `-srgb` 付きで DDS にする
+- ステージどうしがつながって見える仕組み（2026-12-01、プレイ確認待ち）: ステージ1の正解の抜け道をマップの東の端（Max の生の値 [4700,480]）まで、ステージ2の戻る抜け道を西の端（[-3900,-300]）まで伸ばし、どちらも口を開けたままにする（天井と床は高さマップなので、グリッドの端で形が切れて口になる）。各ステージは相手の床と壁を見た目だけ、口どうしが重なるようにずらして置く（`Stage::InitVista`・`VISTA_CONFIGS`。ステージ1にはステージ2を (+8600,+780)、ステージ2にはステージ1を (-8600,-780)。高さは口の床の差 約10（report の `tunnel mouth` の値を `STAGE1/2_MOUTH_FLOOR_Z` に入れる））。ステージ1にはステージ2の入口の部屋のランプ2つ（光とランタン）も置く。このずらし方だと2つのステージは端で接するだけで重ならない。描くのはカメラが口から3200以内のときだけ（`AddRenderObject`）。口のすぐ外に見えない壁（`barrierCollider`）を置いて外へ出られないようにする。ステージ2の開始位置は戻る抜け道の口から離して [-3450,-300] にした（始めから戻れる）。外した案: 門のすき間からステージ2を見せる（門のすぐ裏にステージ1自身の抜け道の管があり、その内壁が灰色の壁としてふさいだ）、抜け道の奥に光を置く（笠井の要望は「実際につながって見える」こと）
+- ステージ2とボス部屋の小物の配置: 各スクリプトの `propClusters`（`StageCommon.ms` の `addPropClusters`。書き方はステージ1と同じ）。ランプから一番近い小物までの距離と、各まとまりの `caveSDF`（0 以下は洞窟の外）が report に出る
 - 敵（SWAT）: 元データは `Documents\Swat`（CGTrader、Mixamo の骨）。`MakeSwat.ms` で `Swat.max` を作る（銃を右手に合体・頂点を18%に削減・待機/歩き/撃つ/倒れる/見回す/構えのキーを打つ）。テクスチャは `MaxData\textures\swat\` から 1K の DDS にする（敵は数が多いので軽さ優先）
   - `ExportTkm.ms -mxsString file:Swat.max -mxsString names:SwatSoldier -mxsString flat:true`（頂点の多いモデルは flat:true にする。false だと読み込み時の法線スムージングで Debug がほぼ止まる）
   - `ExportTka.ms -mxsString file:Swat.max -mxsString root:SWAT -mxsString clips:Swat_Idle:0:59,Swat_Walk:100:131,Swat_Shoot:200:209,Swat_Death:300:347,Swat_Look:400:489,Swat_Aim:500:529` → `Game\Assets\animData\`（構え・撃つは IK で両手を銃に合わせている）
@@ -105,6 +118,16 @@
   - グレネード: `MakeGrenade.ms` → `Grenade.max` → `names:Grenade`
 - 陣地のランタン: `MakePropTextures.ps1`（金属・ガラス・ロープのテクスチャ）→ `MakeLantern.ms` で `Lantern.max` → `names:Prop_Lantern,Prop_LanternGlass,Prop_LanternRope` で書き出す。原点はガラスの中心（ロープは下端、長さ100）。ゲームでは `Light_Lamp` の位置に置き、天井までロープを伸ばす（`Stage::AddLantern`）。ガラスは `Emissive.fx` で光らせる
 - UI の画像は `tools\MakeUISprites.ps1` で作る（`Game\Assets\sprite\UI_*.DDS`）。ボタンの絵 `UI_ButtonB/X/LT/RT` も自作（Xbox の配色）
+- アウトゲームと場面のつなぎ（2026-11-30 に作り直し。プレイ確認待ち）:
+  - タイトル（`Title`）: 背景は本物のステージ1。ランプの位置（`Stage::GetLampPositions`、入口から奥へ道順に並んでいる）の床から170の高さを Catmull-Rom でつなぎ、カメラが秒速110でゆっくり奥へ進む。終わりまで来たら暗くして最初に戻る。上に薄い暗幕・ビネット・砂ぼこり。決定するとカメラが床へ沈み、潜る音と砂色の暗転でゲームへ
+  - 暗転 `Fade::StartFadeOut(時間, 色, 一言)`／`StartFadeIn(時間)`。抜け道は砂色で「砂の中を進んでいる」、ボスの扉は黒で「扉の奥へ進んでいる」、ボス撃破は1.2秒待ってから白っぽい金色、倒されたときは暗い赤（ゲームオーバー画面の背景と同じ色）
+  - ステージに入ると左下にエリア名（`PlayerUI::ShowAreaTitle`、名前は `GameFlow::GetStageName`／`GetStageLabel`）
+  - 倒されたとき: カメラが横に倒れながら床へ落ち（`PlayerCamera::GetDeathRate`）、銃が下がり、0.7秒で倒れる音、1.5秒で暗転
+  - ゲームオーバー（`GameOver`）: 「GAME OVER」が縮みながら出る・ステージ名・ステージごとのヒント（`ChooseTip`）・最初からリトライを選んだ状態。リトライの暗転は0.45秒
+  - クリア（`GameClear`）: 項目（タイム・倒した敵・リトライ）が0.45秒おきに滑り込んで数え上がる（値が変わるたびに小さく音）→ 0.5秒ため → ランクを3倍から叩きつけて揺れ・光・火花 → ランクごとの一言。A で演出を飛ばせる
+- 物陰の高さ: 兵士は目の高さ165からプレイヤーの145を見るので、砂袋2段（約128）や木箱2段（92）は視線も弾も素通りする。隠れるための物陰は、砂袋を3段（上端約176）に積むか柱にする。木箱は弾薬や銃をしまう箱なので、塔のようにきれいに積まない（4段の塔は笠井の指摘で外した）。物陰の裏に物資置き場（ずらして2段の木箱・弾薬缶・開いた弾薬箱・台車）を置く
+- 潜行中の三人称カメラも、右スティックの上下で見上げられる（`Player::m_divePitch`、上65°・下15°。上を向くほどカメラは床近くへ下がって寄り、見る先が上がる。`PlayerCamera::CalcThirdPerson`）。ボスが真上にいても見える
+- 左上はステージ名と残りの敵（`PlayerUI::SetEnemyCount`、「STAGE 1   残りの敵 3」）。潜行中の表示は「潜行中／射撃不可」の2行。リロードのリングは 260
 - HUD は画面の上側にまとめる（HP は左上、弾数は右上、潜行中の表示は上の真ん中）。操作ガイド（`PlayerUI::UpdateGuide`、弾数の下に上から並べる）: 今できる操作だけを「文字＋ボタンの絵」で出す。地上は 射撃 RT（弾0で薄く）・スコープ LT・潜る B、潜行中は リロード X（満タンなら出さない、リロード中は薄く）・浮上する B。切り替え中と死亡時は消す。文字は右寄せで、幅は文字数×`GUIDE_CHAR_WIDTH` で見積もっている
 
 ## エンジン利用時の注意
@@ -121,7 +144,7 @@
 - `ModelRender.cpp` は `Draw(rc, 1)` と書かれているが、LevelRender で同じ名前の小物をインスタンシングでまとめても全部見えている（笠井が確認）。砂しぶきの `SandSplash` は粒ごとに ModelRender を持っている
 - エフェクトは Effekseer のファイルが無いので、今はモデルをコードで動かして作る。光るものは `Emissive.fx` をフォワードで描き、`m_alphaBlendMode = AlphaBlendMode_Add`・`m_isDepthWrite = false`・`m_cullMode = D3D12_CULL_MODE_NONE` にすると黒い部分が消えて光だけが足される
 - 撃ったときと着弾のエフェクトは `EffectManager`（Game が作る、`EffectManager::Get()`）にまとめている
-- 砂袋の壁（`Prop_Sandbag*`）は LevelRender に任せず `Stage::AddSandbag` で読む。見た目はそのまま、当たり判定は形に沿って並べた縦の箱（`SANDBAG_SHAPES`、Max のローカル座標の線分＋厚み・高さ）にしている。メッシュの当たり判定だと、丸い袋の斜面をキャラが登ってしまい、細かい三角形との判定でとても重くなるため
+- 砂袋の壁（`Prop_Sandbag*`）と武器庫の小物（軍用の木箱・弾薬を詰めた木箱・台車）は LevelRender に任せず `Stage::AddBoxProp` で読む（対象は `Stage::IsBoxProp`）。見た目はそのまま、当たり判定は形に沿って並べた縦の箱（`PROP_BOX_SHAPES`、Max のローカル座標の線分＋厚み・高さ。砂袋は継ぎ目を重ねる `jointOverlap` 0.5、木箱などは 0）にして、上に登れないようにしている。弾薬缶・手榴弾・なたは小さいので当たり判定なし（`NO_COLLISION_PROPS`）。メッシュの当たり判定だと、丸い袋の斜面をキャラが登ってしまい、細かい三角形との判定でとても重くなるため。見た目は同じ名前ごとに1つの `ModelRender` にまとめてインスタンシングで描く（`Stage::PropGroup`・`InitPropGroups`、毎フレーム `UpdateInstancingData`）。1個ずつ `ModelRender` を作ると、小物を増やしたステージ2への切り替えで「DescriptorHeap::Commit ディスクリプタヒープの作成に失敗しました」で落ちた（2026-11-30）
 - 潜行中のカプセルは、エンジンの CharacterController が「下向きにゆるく傾いた天井」を壁と見なさずにすり抜けるので、`Player::IsDiveHeadBlocked` で体の中心の上（高さ60まで、半径10の球）をスイープして止め、当たったら X か Z だけの移動に切り替える（`LimitDiveMove`）。抜け道（`MakeStage1.ms` の `G_TUNNEL_HALF_WIDTH` 95・`G_TUNNEL_HEIGHT` 135）は横をまっすぐ立てた箱形にして、ゆるい天井の斜面を作らない。壁モデルの厚み（Shell 40）の分だけ天井は低くなり、床からの隙間は約101（潜行中のカプセル80は通れ、浮上中の170は通れない）。広げすぎると洞窟の壁ごと削れて抜け道に見えなくなる
 - 保険として、真上に天井が無い位置（＝マップの外）に出たら、または最後に立っていた地面より 400 以上下に落ちたら、その地面の位置に戻す（`Player::HasCeilingAbove`・`m_safePosition`・`FALL_RESET_DEPTH`）
 - CharacterController は、法線と上向きの角度が54°未満を床、54〜126°を壁として扱い、床は体の中心から下へ調べる。床の面が急に高くなっていると（高さマップの崖など）中心が面の下に入って突き抜けるので、段差の当たり判定は垂直の壁を持つ物体で作るか、54°未満のゆるい坂にする
@@ -130,6 +153,7 @@
 - 兵士の足音 `SoldierStep` は1歩分の短い音で、歩きアニメーション（1周 1.067 秒で2歩）に合わせて 0.533 秒×アニメ速度ごとに `PlayAt` で鳴らす（`Soldier::UpdateFootstep`、範囲 1600）。何歩も続く録音なら1歩だけ切り出して置く
 - 音の取り込みは `tools\ConvertSound.ps1 -Source <mp3かwav> -Name <SoundIdの名前>`（mp3 は WinRT の MediaTranscoder で wav にし、24bit などは fmt と data だけの 16bit に直す。ffmpeg は無い）。効果音ラボはスクリプトからのダウンロードを 403 で弾くので、ダウンロードは笠井がブラウザで行う
 - LB2・RB2（アナログのトリガー）は、エンジンが「0 でなければ押している」と判定するので、押し始めと離すときに値がちらついて `IsTrigger` が何回も立つ。1回押しを数えたいときは、少しの間離れていないと「離した」と見なさない処理を挟む（`Player::UpdateShotTrigger`）
+- テクスチャのファイル名は短くする（色と法線の名前を足して約60文字以内）。エンジンの `MeshParts.cpp` がマテリアルの見分けに `char materiayKey[MAX_PATH]` へシェーダー名・設定値・テクスチャ名をまとめて `sprintf_s` するので、`bolt_action_rifle_7_62_nor_dx_1k.jpg` のような長い名前だと起動時に「Buffer too small」で落ちる。Poly Haven の物は `hp_<短い名前>_diff_1k.jpg` に名前を変えて使う（`MakeHideoutTextures.ps1`）
 - フォント（太字）には ▶ ！（）が無い。使う前にグリフがあるか確かめる
 - `FontRender::SetText()` は渡した文字列を書式として `swprintf_s` し直す。`%` を表示したいときは `%%` にして渡す（そのままだと実行時エラー）
 
@@ -237,6 +261,22 @@
 - 潜行中の砂の盛り上がり: 坂に合わせて傾ける・すそ・尾を引く形・こぶを揺らす凹凸型を試したが、α版の形に戻した（試した案は上の節）
 - ステージ1: 奥の UAZ を壁から約100離した。ステージ2へ向かう抜け道を、門の横から門より X＋ 側（奥）へ抜けて3つに分かれる形にした（`G_GRID_MAX` の x を 4700 に）
 - 素材探しは Claude が行い、ダウンロードの前に笠井が確認する決まりにした。抜け道の入口を隠す物として Poly Haven（CC0）の ammo_box・wooden_military_crate・old_military_crate・stick_grenade・machete・hand_truck を `Downloads\PolyHaven\` に落とした（まだ取り込んでいない）
-- 次回: 抜け道の入口のカモフラージュ（上の6つを取り込み、ふたを開けた木箱に弾薬缶と手榴弾を敷き詰め、閉じた木箱を積み、なたを立てかけ、台車を入口の前に。斜めに潜って通れるすき間を残し、当たり判定は縦の箱）。ステージ2の敵と小物の配置。ボスの動き・強さ・炎の見た目は笠井のプレイ確認待ち。兵士の足音の素材（`SoldierStep`）
-- 未決定: Notion の期日の組み直し（ボスを先にやったので、隊長・ボスのタスクの期日が実際とずれている）、Notion のステータス（砂の盛り上がり・ステージ1の配置・障害物モデル・全滅で進める・クリアタイムは笠井のOK待ち）、「敵の撃破エフェクトの制作」タスクの扱い、「潜れない場所の判定」（保留中）、スコープ倍率の仕様（上の節は1.5倍、コードは1.25倍）、ランタンを自作の仮モデルのままにするか、黒い穴のモデル（`MakeHole.ms`・`StageHole.tkm`）を消すか、効果音を提出用データにどう入れるか、グレネードの爆発音とジェットの音（`GrenadeExplode`・`BossJet`、ファイル待ち）、ステージ2・ボス部屋のプレイ確認（扉・戻る抜け道 `StageBack` はまだ置いただけ）
-- 保留: CREDITS.md に素材の配布ページを追記（木箱と樽・ドラム缶と携行缶・UAZ・砂袋・Ammos.fbx・効果音ラボ・AudioStock の発砲音・Tactical Soldier 02・m4-carabine・BGM。リンク待ち）、企画書のファイル名と中身にフルネーム・学校名が入っている件（笠井の判断待ち）、ルートにある `k2Engine 被写界深度ガイド.md`（コミットするか笠井の判断待ち）、`tools\video\`（動画の道具。コミットするか笠井の判断待ち）。CREDITS.md に Poly Haven（CC0、クレジットは不要だが書いておく）を足す
+
+### 2026-11-19〜11-24
+- 抜け道の入口のカモフラージュ: Poly Haven（CC0）の6つを `MakeArmoryProps.ms` で取り込み、入口の前に武器庫の一角（軍用の木箱の2段積み・弾薬を詰めた木箱・なた・弾薬缶・台車）。当たり判定は縦の箱で登れない（`Stage::AddBoxProp`）
+- 潜る・浮上するときに敵の「!」「?」が止まって見えた件: 切り替え中も頭の位置に付いて動き、暗転と一緒に消える（`EnemyBase::UpdatePaused`・`GetSwitchDarkness`）
+- ボス: 距離で手榴弾の確率を決める（`GRENADE_CHANCES`、真下60%・〜600は35%・〜1000は20%・それより遠いと15%）、手榴弾は1回1つで投げたあと2秒は投げない、ライフルは4〜8連射、同じアニメーションを続けて頼むと流れなかったのを直した（`Boss::PlayClip`）。被弾後の無敵時間は0.5秒のまま
+- 以下は笠井の離席中にまとめて実装（どれもプレイ確認待ち）:
+  - 盾持ち兵（`Soldier` の `enType_Shield`）: 前方70°以内からの砂弾を防ぐ（`CanTakeDamage`）、HP70、近づいてくる（好む距離380）、撃つ間隔1.5秒、盾のモデル（鉄板の盾、倒れると盾が床に落ちる）
+  - 隊長（`enType_Captain`）: HP120・1.12倍。物陰を探して隠れ（プレイヤーから見えず、横に80出ると見える位置を16方向×2距離で探す `FindCover`）、横に出て体を傾け2〜3発撃って戻る（`UpdateCaptainAttack`・`UpdateLean`）。7秒ごとに手榴弾（距離300〜1200）。隠れ場所が見つからないときは雑魚兵と同じ動き。倒すとカギを落とす
+  - ステージの流れ: 倒した兵士の引き継ぎ、ステージ2→1へ戻る道、ボスの扉の条件（全滅＋カギ）、カギ（`KeyItem`、光って回る）
+  - ステージ2に兵士9人（雑魚5・盾3・隊長1）と小物18か所、ボス部屋に隠れる場所8か所
+  - UI: 残りの敵の数（全滅すると「このエリアの敵を全滅させた」）、隊長のカギの表示、ボスの HP バー（戦闘が始まると出る）
+  - プレイヤーのリーン（LB 左・RB 右、浮上中だけ。目線を横に38ずらして9°傾ける。壁があれば手前で止まる。銃も一緒に動く `Player::UpdateLean`）
+  - タイトル: 文字が上から落ちてくる・砂ぼこりが舞う・光がゆらぐ、メニュー（はじめる／あそびかた）、あそびかたのページ
+  - クリア画面: タイムが数え上がり、ランク（S: 5分以内・リトライ0、A: 10分以内・1回まで、B: 10分以内・3回まで、それ以外 C。`GameClear.cpp` の `RANK_RULES`）がポンと出る
+- Notion: 上の実装に当たるタスクを「進行中」にした（完了は笠井の OK 待ち）
+- クリアのランクの基準を変更。ステージ1の門を Poly Haven の城の大扉を錆びた鉄に塗り替えたものに差し替え、壁に埋まって見えたので、洞窟の奥を急な岩壁にして、アーチ天井の掘り込みの奥に付けた（平らな面＋箱形は真四角すぎて外した。プレイ確認待ち）
+- 次回: 上の実装のプレイ確認と調整（隊長の隠れ方・盾の位置と大きさ・兵士の配置・ランクの基準）。ボス部屋の1対1（HP半分でジェットパックが壊れて地上戦）。ボス部屋に入るときのムービー。ステージ2・ボス部屋の扉のモデル（ステージ1と同じ鉄の扉を使えるか）。兵士の足音の素材（`SoldierStep`）
+- 未決定: Notion の期日の組み直し（ボスを先にやったので、隊長・ボスのタスクの期日が実際とずれている）、Notion のステータス（砂の盛り上がり・ステージ1の配置・障害物モデル・全滅で進める・クリアタイムは笠井のOK待ち）、「敵の撃破エフェクトの制作」タスクの扱い、「潜れない場所の判定」（保留中）、スコープ倍率の仕様（上の節は1.5倍、コードは1.25倍）、ランタンを自作の仮モデルのままにするか、黒い穴のモデル（`MakeHole.ms`・`StageHole.tkm`）を消すか、効果音を提出用データにどう入れるか、グレネードの爆発音とジェットの音（`GrenadeExplode`・`BossJet`、ファイル待ち）、ステージ2・ボス部屋のプレイ確認（扉・戻る抜け道 `StageBack` はまだ置いただけ）、隊長と盾持ち兵の見た目（今は雑魚兵と同じ SWAT で、隊長は少し大きいだけ。盾は手の位置と合っていない）、操作ガイドにリーンを出すか（ボタンの絵が LB・RB 分ない）
+- 保留: CREDITS.md に素材の配布ページを追記（木箱と樽・ドラム缶と携行缶・UAZ・砂袋・Ammos.fbx・効果音ラボ・AudioStock の発砲音・Tactical Soldier 02・m4-carabine・BGM。リンク待ち）、企画書のファイル名と中身にフルネーム・学校名が入っている件（笠井の判断待ち）、ルートにある `k2Engine 被写界深度ガイド.md`（コミットするか笠井の判断待ち）、`tools\video\`（動画の道具。コミットするか笠井の判断待ち）。CREDITS.md に Poly Haven（CC0、クレジットは不要だが書いておく）を足す、カギを拾う音（今はメニューの決定音）
