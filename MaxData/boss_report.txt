@@ -1,0 +1,15 @@
+clip Rifle Aiming Idle offset:0 frames:0..52 bones:57
+clip Firing Rifle offset:100 frames:0..7 bones:57
+clip Toss Grenade offset:200 frames:0..66 bones:57
+clip Falling Back Death offset:300 frames:0..125 bones:57
+clip Hit Reaction offset:500 frames:0..28 bones:57
+body verts:19267
+after gear verts:21189
+gun verts raw:34823
+gun verts reduced:8452
+palm:[-17.2775,-40.5411,114.36] fwd:[0.130878,-0.668853,-0.731784] up:[0.140527,-0.718164,0.681537]
+total verts:29641
+skin:true bones:46
+muzzle:[-8.17821,-87.0431,77.8251] jetL:[29.9178,17.9128,126.615] jetR:[14.3302,27.0927,132.425]
+clips: Rifle Aiming Idle:0..52 Firing Rifle:100..107 Toss Grenade:200..266 Falling Back Death:300..425 Hit Reaction:500..528 
+saved C:\my\01_project\02_Game\KappaCupWinter_CavernAmbush\MaxData\Boss.max

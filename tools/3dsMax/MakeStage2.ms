@@ -47,6 +47,7 @@
 		#([1000, -2150], [2000, -1550], [2650, -700])
 	)
 	global g_plateaus = #()
+	global g_gateCorridor = #(#([-3960, -780], [-3350, -780], [-2950, -450]), 170.0, -10.09, 400.0, 340.0)
 	local playerStartRaw = [-3450, -300]
 	local stageBackRaw = [-3800, -300]
 	local bossDoorRaw = [3880, 0]
@@ -124,6 +125,7 @@
 	local minNormalZ = 1.0
 	for f = 1 to (polyop.getNumFaces floorObj) do minNormalZ = amin minNormalZ (polyop.getFaceNormal floorObj f).z
 	format "tunnel mouth [-3900,-300] floor world z: % ceil world z: %\n" ((floorHeight -3900.0 -300.0) * G_SCALE) ((ceilHeight -3900.0 -300.0) * G_SCALE) to:rep
+	format "corridor mouth [-3900,-780] floor world z: % ceil world z: %\n" ((floorHeight -3900.0 -780.0) * G_SCALE) ((ceilHeight -3900.0 -780.0) * G_SCALE) to:rep
 	format "Floor steepest: % deg\n" (acos minNormalZ) to:rep
 	format "Floor faces: % Wall faces: %\n" (polyop.getNumFaces floorObj) (polyop.getNumFaces shellObj) to:rep
 	saveMaxFile outFile quiet:true

@@ -58,9 +58,10 @@
 		#([400, -650], [1400, -700], [2100, -600]),
 		#([3150, 420], [3750, 420]),
 		#([3750, 420], [3950, 800], [4150, 950]),
-		#([3750, 420], [4000, 80]),
+		#([3750, 420], [4050, 680]),
 		#([3750, 420], [4150, 420], [4500, 480], [4700, 480])
 	)
+	global g_gateCorridor = #(#([3440, 0], [4760, 0]), 170.0, 0.0, 400.0, 340.0)
 	global g_stageExit = [4500, 480]
 	global G_PROP_SCALE_MIN = 0.8
 	global G_PROP_SCALE_MAX = 1.25
@@ -106,6 +107,20 @@
 		d
 	)
 
+	fn corridorSDF x y =
+	(
+		local pts = g_gateCorridor[1]
+		local d = 1e9
+		for i = 1 to (pts.count - 1) do d = amin d (segDist [x, y] pts[i] pts[i + 1])
+		g_gateCorridor[2] - d
+	)
+
+	fn corridorCeil x y =
+	(
+		local r = amin 1.0 ((g_gateCorridor[2] - (corridorSDF x y)) / g_gateCorridor[2])
+		g_gateCorridor[3] + g_gateCorridor[5] + (g_gateCorridor[4] - g_gateCorridor[5]) * (1.0 - r * r)
+	)
+
 	fn alcoveSDF x y =
 	(
 		local a = g_gateAlcove
@@ -140,6 +155,12 @@
 		local h = (noise3 [x / 600.0, y / 600.0, 9.1]) * 25.0 + (noise3 [x / 150.0, y / 150.0, 4.2]) * 6.0
 		local a = alcoveSDF x y
 		if a > -G_ALCOVE_FLOOR_BLEND do h *= 1.0 - (amin 1.0 ((a + G_ALCOVE_FLOOR_BLEND) / G_ALCOVE_FLOOR_BLEND))
+		local c = corridorSDF x y
+		if c > -G_ALCOVE_FLOOR_BLEND do
+		(
+			local b = amin 1.0 ((c + G_ALCOVE_FLOOR_BLEND) / G_ALCOVE_FLOOR_BLEND)
+			h = h * (1.0 - b) + g_gateCorridor[3] * b
+		)
 		h
 	)
 
@@ -167,6 +188,7 @@
 		local t = tunnelSDF x y
 		if t > 0 do h = amax h ((floorHeight x y) + G_TUNNEL_HEIGHT)
 		if (alcoveSDF x y) > 0 do h = amax h (alcoveCeil y)
+		if (corridorSDF x y) > 0 do h = amax h (corridorCeil x y)
 		h
 	)
 
@@ -252,7 +274,7 @@
 	for i = 1 to (polyop.getNumVerts floorObj) do
 	(
 		local v = polyop.getVert floorObj i
-		append floorDist (amax (amax (caveSDF v.x v.y) (tunnelSDF v.x v.y)) (alcoveSDF v.x v.y))
+		append floorDist (amax (amax (amax (caveSDF v.x v.y) (tunnelSDF v.x v.y)) (alcoveSDF v.x v.y)) (corridorSDF v.x v.y))
 		polyop.setVert floorObj i [v.x, v.y, floorHeight v.x v.y]
 	)
 	local floorDel = #{}
@@ -567,6 +589,7 @@
 	format "Floor faces: %\n" (polyop.getNumFaces floorObj) to:rep
 	format "Wall faces: %\n" (polyop.getNumFaces shellObj) to:rep
 	format "tunnel mouth [4700,480] floor world z: % ceil world z: %\n" ((floorHeight 4700.0 480.0) * G_SCALE) ((ceilHeight 4700.0 480.0) * G_SCALE) to:rep
+	format "corridor mouth [4700,0] floor world z: % ceil world z: %\n" ((floorHeight 4700.0 0.0) * G_SCALE) ((ceilHeight 4700.0 0.0) * G_SCALE) to:rep
 	format "Gate x: %  wall x: %  floor-ceil at gate: %  StageExit: % caveSDF:%\n" gateX gateWallX (((ceilHeight gateWallX 0.0) - (floorHeight gateWallX 0.0)) * G_SCALE) g_stageExit (caveSDF g_stageExit.x g_stageExit.y) to:rep
 	local outsideY = g_gateAlcove[3] + g_gateAlcove[4] + 40.0
 	for gx = 3150.0 to 3600.0 by 25.0 do

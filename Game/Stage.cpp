@@ -134,22 +134,24 @@ namespace
 		const char* levelName;
 		const char* floorPath;
 		const char* wallPath;
+		const char* gatePath;
 		Vector2 offsetRaw;
 		Vector2 mouthRaw;
 		float mouthFloorZ;
 		float otherMouthFloorZ;
+		Vector2 corridorMouthRaw;
+		float corridorFloorZ;
 		float barrierSide;
 		const Vector2* lampsRaw;
 		int lampCount;
 	};
 	const VistaConfig VISTA_CONFIGS[] = {
-		{ "Stage1.tkl", "Assets/modelData/Floor_Stage2.tkm", "Assets/modelData/Wall_Stage2.tkm", { 8600.0f, 780.0f }, { 4700.0f, 480.0f },
-			STAGE1_MOUTH_FLOOR_Z, STAGE2_MOUTH_FLOOR_Z, 1.0f, STAGE2_LAMPS_RAW, 2 },
-		{ "Stage2.tkl", "Assets/modelData/Floor_Stage1.tkm", "Assets/modelData/Wall_Stage1.tkm", { -8600.0f, -780.0f }, { -3900.0f, -300.0f },
-			STAGE2_MOUTH_FLOOR_Z, STAGE1_MOUTH_FLOOR_Z, -1.0f, nullptr, 0 },
+		{ "Stage1.tkl", "Assets/modelData/Floor_Stage2.tkm", "Assets/modelData/Wall_Stage2.tkm", nullptr, { 8600.0f, 780.0f }, { 4700.0f, 480.0f },
+			STAGE1_MOUTH_FLOOR_Z, STAGE2_MOUTH_FLOOR_Z, { 4700.0f, 0.0f }, 0.0f, 1.0f, STAGE2_LAMPS_RAW, 2 },
+		{ "Stage2.tkl", "Assets/modelData/Floor_Stage1.tkm", "Assets/modelData/Wall_Stage1.tkm", "Assets/modelData/Gate_Stage1.tkm", { -8600.0f, -780.0f }, { -3900.0f, -300.0f },
+			STAGE2_MOUTH_FLOOR_Z, STAGE1_MOUTH_FLOOR_Z, { -3900.0f, -780.0f }, -10.81f, -1.0f, nullptr, 0 },
 	};
 	const float VISTA_LAMP_HEIGHT = 235.0f;
-	const float VISTA_DRAW_DISTANCE = 3200.0f;
 	const Vector3 VISTA_BARRIER_SIZE = { 40.0f, 400.0f, 400.0f };
 	const float VISTA_BARRIER_OUTSET = 35.0f;
 
@@ -353,21 +355,32 @@ void Stage::InitVista(const char* levelFilePath)
 	Vector3 offset = { config->offsetRaw.x * MAX_TO_WORLD, offsetY, -config->offsetRaw.y * MAX_TO_WORLD };
 	m_vista->floor.Init(config->floorPath);
 	m_vista->wall.Init(config->wallPath);
-	for (ModelRender* model : { &m_vista->floor, &m_vista->wall }) {
+	m_vista->hasGate = config->gatePath != nullptr;
+	if (m_vista->hasGate) {
+		m_vista->gate.Init(config->gatePath);
+	}
+	for (ModelRender* model : { &m_vista->floor, &m_vista->wall, &m_vista->gate }) {
+		if (model == &m_vista->gate && !m_vista->hasGate) {
+			continue;
+		}
 		model->SetShadowCasterFlag(false);
 		model->SetPosition(offset);
 		model->Update();
 	}
 	m_vista->mouth = { config->mouthRaw.x * MAX_TO_WORLD, config->mouthFloorZ, -config->mouthRaw.y * MAX_TO_WORLD };
+	Vector3 corridorMouth = { config->corridorMouthRaw.x * MAX_TO_WORLD, config->corridorFloorZ, -config->corridorMouthRaw.y * MAX_TO_WORLD };
 
-	m_vista->barrierCollider.Create(VISTA_BARRIER_SIZE);
-	RigidBodyInitData barrierData;
-	barrierData.collider = &m_vista->barrierCollider;
-	barrierData.mass = 0.0f;
-	barrierData.pos = m_vista->mouth;
-	barrierData.pos.x += (VISTA_BARRIER_OUTSET + VISTA_BARRIER_SIZE.x * 0.5f) * config->barrierSide;
-	barrierData.pos.y += VISTA_BARRIER_SIZE.y * 0.5f - 50.0f;
-	m_vista->barrierRigidBody.Init(barrierData);
+	const Vector3* barrierMouths[] = { &m_vista->mouth, &corridorMouth };
+	for (int i = 0; i < 2; i++) {
+		m_vista->barrierColliders[i].Create(VISTA_BARRIER_SIZE);
+		RigidBodyInitData barrierData;
+		barrierData.collider = &m_vista->barrierColliders[i];
+		barrierData.mass = 0.0f;
+		barrierData.pos = *barrierMouths[i];
+		barrierData.pos.x += (VISTA_BARRIER_OUTSET + VISTA_BARRIER_SIZE.x * 0.5f) * config->barrierSide;
+		barrierData.pos.y += VISTA_BARRIER_SIZE.y * 0.5f - 50.0f;
+		m_vista->barrierRigidBodies[i].Init(barrierData);
+	}
 
 	for (int i = 0; i < config->lampCount; i++) {
 		const Vector2& lampRaw = config->lampsRaw[i];
@@ -620,9 +633,12 @@ void Stage::Render(RenderContext& rc)
 	if (m_hasOutdoorModel) {
 		g_renderingEngine->AddRenderObject(&m_outdoorModel);
 	}
-	if (m_vista != nullptr && (g_camera3D->GetPosition() - m_vista->mouth).Length() < VISTA_DRAW_DISTANCE) {
+	if (m_vista != nullptr) {
 		g_renderingEngine->AddRenderObject(&m_vista->floor);
 		g_renderingEngine->AddRenderObject(&m_vista->wall);
+		if (m_vista->hasGate) {
+			g_renderingEngine->AddRenderObject(&m_vista->gate);
+		}
 	}
 	m_skyModel.Draw(rc);
 }

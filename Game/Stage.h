@@ -89,9 +89,11 @@ private:
 		ModelRender floor;
 		ModelRender wall;
 		std::vector<std::unique_ptr<PointLight>> lights;
+		ModelRender gate;
+		bool hasGate = false;
 		Vector3 mouth = Vector3::Zero;
-		BoxCollider barrierCollider;
-		RigidBody barrierRigidBody;
+		BoxCollider barrierColliders[2];
+		RigidBody barrierRigidBodies[2];
 	};
 
 	void InitVista(const char* levelFilePath);

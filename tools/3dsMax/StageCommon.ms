@@ -5,6 +5,8 @@ global G_TUNNEL_HALF_WIDTH, G_TUNNEL_HEIGHT, G_CLIFF_NORMAL_Z, G_PLATEAU_HEADROO
 global G_PLATEAU_SLOPE = 220.0
 global G_PLATEAU_FOOT = 70.0
 global G_WALL_GAP = 62.0
+global G_CORRIDOR_FLOOR_BLEND = 80.0
+global g_gateCorridor = undefined
 global g_caveEllipses, g_caveCapsules, g_diveTunnels, g_plateaus
 
 fn segDist p a b =
@@ -66,9 +68,31 @@ fn baseFloorHeight x y =
 	(noise3 [x / 600.0, y / 600.0, G_NOISE_SEED + 8.6]) * 25.0 + (noise3 [x / 150.0, y / 150.0, G_NOISE_SEED + 3.7]) * 6.0
 )
 
+fn corridorSDF x y =
+(
+	if g_gateCorridor == undefined then return -1e9
+	local pts = g_gateCorridor[1]
+	local d = 1e9
+	for i = 1 to (pts.count - 1) do d = amin d (segDist [x, y] pts[i] pts[i + 1])
+	g_gateCorridor[2] - d
+)
+
+fn corridorCeil x y =
+(
+	local r = amin 1.0 ((g_gateCorridor[2] - (corridorSDF x y)) / g_gateCorridor[2])
+	g_gateCorridor[3] + g_gateCorridor[5] + (g_gateCorridor[4] - g_gateCorridor[5]) * (1.0 - r * r)
+)
+
 fn floorHeight x y =
 (
-	(baseFloorHeight x y) + (plateauHeight x y)
+	local h = (baseFloorHeight x y) + (plateauHeight x y)
+	local c = corridorSDF x y
+	if c > -G_CORRIDOR_FLOOR_BLEND do
+	(
+		local b = amin 1.0 ((c + G_CORRIDOR_FLOOR_BLEND) / G_CORRIDOR_FLOOR_BLEND)
+		h = h * (1.0 - b) + g_gateCorridor[3] * b
+	)
+	h
 )
 
 fn caveCeilHeight x y =
@@ -95,6 +119,7 @@ fn ceilHeight x y =
 	if t > 0 do h = amax h ((floorHeight x y) + G_TUNNEL_HEIGHT)
 	local ph = plateauHeight x y
 	if ph > 1.0 and (caveSDF x y) > 0 do h = amax h ((floorHeight x y) + ph + G_PLATEAU_HEADROOM)
+	if (corridorSDF x y) > 0 do h = amax h (corridorCeil x y)
 	h
 )
 
@@ -170,7 +195,7 @@ fn buildFloor nm matSand matRock =
 	for i = 1 to (polyop.getNumVerts floorObj) do
 	(
 		local v = polyop.getVert floorObj i
-		append floorDist (amax (caveSDF v.x v.y) (tunnelSDF v.x v.y))
+		append floorDist (amax (amax (caveSDF v.x v.y) (tunnelSDF v.x v.y)) (corridorSDF v.x v.y))
 		polyop.setVert floorObj i [v.x, v.y, floorHeight v.x v.y]
 	)
 	local floorDel = #{}
