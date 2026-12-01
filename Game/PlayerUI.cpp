@@ -2,6 +2,7 @@
 #include "PlayerUI.h"
 #include "Player.h"
 #include "MathUtil.h"
+#include "Boss.h"
 
 namespace
 {
@@ -93,26 +94,26 @@ namespace
 	const Vector4 HIT_COLOR = { 1.0f, 1.0f, 1.0f, 1.0f };
 	const Vector4 HIT_KILL_COLOR = { 1.0f, 0.25f, 0.2f, 1.0f };
 
-	const Vector3 STATUS_PILL_POSITION = { 0.0f, 460.0f, 0.0f };
-	const Vector2 STATUS_PILL_SIZE = { 420.0f, 64.0f };
-	const Vector3 STATUS_DIVE_POSITION = { -170.0f, 482.0f, 0.0f };
-	const Vector3 STATUS_NO_SHOT_POSITION = { -8.0f, 482.0f, 0.0f };
+	const Vector3 STATUS_PILL_POSITION = { 0.0f, 438.0f, 0.0f };
+	const Vector2 STATUS_PILL_SIZE = { 300.0f, 118.0f };
+	const Vector3 STATUS_DIVE_POSITION = { -64.0f, 488.0f, 0.0f };
+	const Vector3 STATUS_NO_SHOT_POSITION = { -85.0f, 438.0f, 0.0f };
 	const float STATUS_TEXT_SCALE = 0.85f;
 	const Vector4 STATUS_DIVE_COLOR = { 1.0f, 0.8f, 0.2f, 1.0f };
 	const Vector4 STATUS_NO_SHOT_COLOR = { 1.0f, 1.0f, 1.0f, 0.8f };
 	const float STATUS_FADE_SPEED = 6.0f;
 	const float STATUS_SLIDE = 30.0f;
 
-	const float RING_SIZE = 170.0f;
+	const float RING_SIZE = 260.0f;
 	const float RING_SEGMENT_ANGLE = 36.0f;
 	const Vector4 RING_FILLED_COLOR = { 0.45f, 0.8f, 1.0f, 1.0f };
 	const Vector4 RING_EMPTY_COLOR = { 1.0f, 1.0f, 1.0f, 0.18f };
 	const float RING_POP_TIME = 0.2f;
 	const float RING_POP_SCALE = 0.12f;
-	const Vector3 RELOAD_LABEL_POSITION = { -62.0f, -96.0f, 0.0f };
-	const float RELOAD_LABEL_SCALE = 0.55f;
-	const Vector3 RELOAD_COUNT_POSITION = { -60.0f, -122.0f, 0.0f };
-	const float RELOAD_COUNT_SCALE = 0.55f;
+	const Vector3 RELOAD_LABEL_POSITION = { -84.0f, -142.0f, 0.0f };
+	const float RELOAD_LABEL_SCALE = 0.8f;
+	const Vector3 RELOAD_COUNT_POSITION = { -84.0f, -182.0f, 0.0f };
+	const float RELOAD_COUNT_SCALE = 0.85f;
 	const float RELOAD_FADE_SPEED = 8.0f;
 
 	const float POPUP_LIFE = 0.85f;
@@ -131,6 +132,41 @@ namespace
 	const float MESSAGE_FADE_TIME = 0.4f;
 	const float SURFACE_BLOCKED_MESSAGE_TIME = 1.2f;
 	const Vector4 MESSAGE_COLOR = { 1.0f, 0.85f, 0.45f, 1.0f };
+
+	const Vector3 ENEMY_COUNT_POSITION = { -900.0f, 392.0f, 0.0f };
+	const float ENEMY_COUNT_SCALE = 0.6f;
+	const Vector4 ENEMY_COUNT_COLOR = { 1.0f, 1.0f, 1.0f, 0.85f };
+	const Vector4 ENEMY_CLEAR_COLOR = { 0.55f, 1.0f, 0.55f, 1.0f };
+	const Vector3 KEY_TEXT_POSITION = { -900.0f, 352.0f, 0.0f };
+	const float KEY_TEXT_SCALE = 0.6f;
+	const Vector4 KEY_TEXT_COLOR = { 1.0f, 0.85f, 0.3f, 1.0f };
+
+	const float BOSS_BAR_Y = 380.0f;
+	const Vector2 BOSS_BAR_SIZE = { 640.0f, 16.0f };
+	const Vector3 BOSS_LABEL_POSITION = { -320.0f, 425.0f, 0.0f };
+	const float BOSS_LABEL_SCALE = 0.6f;
+	const Vector4 BOSS_BAR_COLOR = { 1.0f, 0.35f, 0.25f, 1.0f };
+	const Vector4 BOSS_LAG_COLOR = { 1.0f, 0.85f, 0.7f, 0.85f };
+	const float BOSS_RATE_SPEED = 12.0f;
+	const float BOSS_LAG_SPEED = 0.6f;
+	const float BOSS_FADE_SPEED = 4.0f;
+
+	const float AREA_LEFT = -860.0f;
+	const float AREA_LABEL_Y = -250.0f;
+	const float AREA_NAME_Y = -295.0f;
+	const float AREA_LINE_Y = -385.0f;
+	const float AREA_LABEL_SCALE = 0.7f;
+	const float AREA_NAME_SCALE = 1.3f;
+	const Vector2 AREA_LINE_SIZE = { 560.0f, 3.0f };
+	const Vector2 AREA_SHADE_SIZE = { 1100.0f, 360.0f };
+	const Vector3 AREA_SHADE_POSITION = { -640.0f, -330.0f, 0.0f };
+	const Vector4 AREA_SHADE_COLOR = { 0.0f, 0.0f, 0.0f, 0.55f };
+	const Vector4 AREA_LABEL_COLOR = { 1.0f, 0.75f, 0.35f, 1.0f };
+	const Vector4 AREA_NAME_COLOR = { 1.0f, 0.95f, 0.85f, 1.0f };
+	const float AREA_IN_TIME = 0.6f;
+	const float AREA_HOLD_TIME = 2.6f;
+	const float AREA_OUT_TIME = 0.7f;
+	const float AREA_SLIDE = 40.0f;
 
 	Vector3 MakePosition(float x, float y)
 	{
@@ -205,7 +241,60 @@ bool PlayerUI::Start()
 		InitText(popup.font, L"", Vector3::Zero, POPUP_SCALE, POPUP_COLOR, enFontType::Bold);
 	}
 	InitText(m_messageText, L"", MakePosition(0.0f, MESSAGE_Y), MESSAGE_SCALE, MESSAGE_COLOR, enFontType::Bold);
+	InitStageInfo();
+	InitAreaTitle();
 	return true;
+}
+
+void PlayerUI::InitAreaTitle()
+{
+	InitSprite(m_areaShade, "Assets/sprite/UI_Shade.DDS", AREA_SHADE_SIZE, AREA_SHADE_POSITION);
+	InitSprite(m_areaLine, "Assets/sprite/UI_White.DDS", AREA_LINE_SIZE, MakePosition(AREA_LEFT, AREA_LINE_Y));
+	m_areaLabel.SetFontType(enFontType::Bold);
+	m_areaLabel.SetScale(AREA_LABEL_SCALE);
+	m_areaName.SetFontType(enFontType::Bold);
+	m_areaName.SetScale(AREA_NAME_SCALE);
+	UpdateAreaTitle(0.0f);
+}
+
+void PlayerUI::ShowAreaTitle(const wchar_t* label, const wchar_t* name, float delay)
+{
+	m_stageLabel = label;
+	m_enemyCount = -1;
+	m_areaLabel.SetText(label);
+	m_areaName.SetText(name);
+	m_areaTimer = -delay;
+	m_isAreaTitleActive = true;
+}
+
+void PlayerUI::UpdateAreaTitle(float deltaTime)
+{
+	if (!m_isAreaTitleActive) {
+		return;
+	}
+	m_areaTimer += deltaTime;
+	float t = m_areaTimer;
+	float inRate = MathUtil::Clamp01(t / AREA_IN_TIME);
+	float outRate = MathUtil::Clamp01((t - AREA_IN_TIME - AREA_HOLD_TIME) / AREA_OUT_TIME);
+	float alpha = MathUtil::SmoothStep(inRate) * (1.0f - MathUtil::SmoothStep(outRate));
+	float slide = (1.0f - MathUtil::SmoothStep(inRate)) * AREA_SLIDE;
+	if (t > AREA_IN_TIME + AREA_HOLD_TIME + AREA_OUT_TIME) {
+		m_isAreaTitleActive = false;
+		alpha = 0.0f;
+	}
+
+	m_areaShade.SetMulColor(WithAlpha(AREA_SHADE_COLOR, alpha));
+	m_areaShade.Update();
+	m_areaLabel.SetPosition(MakePosition(AREA_LEFT + slide, AREA_LABEL_Y));
+	SetTextAlpha(m_areaLabel, AREA_LABEL_COLOR, alpha);
+	m_areaName.SetPosition(MakePosition(AREA_LEFT + slide * 1.6f, AREA_NAME_Y));
+	SetTextAlpha(m_areaName, AREA_NAME_COLOR, alpha);
+
+	float lineRate = MathUtil::SmoothStep(MathUtil::Clamp01((t - 0.2f) / 0.7f));
+	m_areaLine.SetScale({ lineRate, 1.0f, 1.0f });
+	m_areaLine.SetPosition(MakePosition(AREA_LEFT + AREA_LINE_SIZE.x * lineRate * 0.5f, AREA_LINE_Y));
+	m_areaLine.SetMulColor(WithAlpha(AREA_LABEL_COLOR, alpha * 0.9f));
+	m_areaLine.Update();
 }
 
 void PlayerUI::InitHp()
@@ -348,6 +437,8 @@ void PlayerUI::Update()
 	UpdateDamagePopups(deltaTime);
 	UpdateScope();
 	UpdateMessage(deltaTime);
+	UpdateBossHp(deltaTime);
+	UpdateAreaTitle(deltaTime);
 }
 
 void PlayerUI::InitGuide()
@@ -751,4 +842,89 @@ void PlayerUI::Render(RenderContext& rc)
 	if (m_messageTimer > 0.0f) {
 		m_messageText.Draw(rc);
 	}
+	if (m_isAreaTitleActive && m_areaTimer > 0.0f) {
+		m_areaShade.Draw(rc);
+		m_areaLine.Draw(rc);
+		m_areaLabel.Draw(rc);
+		m_areaName.Draw(rc);
+	}
+	if (m_isEnemyCountVisible) {
+		m_enemyCountText.Draw(rc);
+	}
+	if (m_isKeyVisible) {
+		m_keyText.Draw(rc);
+	}
+	if (m_bossAlpha > 0.01f) {
+		m_bossBarBack.Draw(rc);
+		m_bossBarLag.Draw(rc);
+		m_bossBar.Draw(rc);
+		m_bossLabel.Draw(rc);
+	}
+}
+
+void PlayerUI::InitStageInfo()
+{
+	InitText(m_enemyCountText, L"", ENEMY_COUNT_POSITION, ENEMY_COUNT_SCALE, ENEMY_COUNT_COLOR, enFontType::Bold);
+	InitText(m_keyText, L"隊長のカギ", KEY_TEXT_POSITION, KEY_TEXT_SCALE, KEY_TEXT_COLOR, enFontType::Bold);
+
+	SpriteRender* bars[] = { &m_bossBarBack, &m_bossBarLag, &m_bossBar };
+	const Vector4 colors[] = { HP_BAR_BACK_COLOR, BOSS_LAG_COLOR, BOSS_BAR_COLOR };
+	for (int i = 0; i < 3; i++) {
+		bars[i]->Init("Assets/sprite/UI_Bar.DDS", BOSS_BAR_SIZE.x, BOSS_BAR_SIZE.y);
+		bars[i]->SetPivot({ 0.0f, 0.5f });
+		bars[i]->SetPosition(MakePosition(-BOSS_BAR_SIZE.x * 0.5f, BOSS_BAR_Y));
+		bars[i]->SetMulColor(colors[i]);
+		bars[i]->Update();
+	}
+	InitText(m_bossLabel, L"BOSS", BOSS_LABEL_POSITION, BOSS_LABEL_SCALE, WHITE, enFontType::Bold);
+}
+
+void PlayerUI::SetEnemyCount(int count, bool hasEnemies)
+{
+	m_isEnemyCountVisible = true;
+	int shownCount = hasEnemies ? count : -2;
+	if (shownCount == m_enemyCount) {
+		return;
+	}
+	m_enemyCount = shownCount;
+	wchar_t text[64];
+	if (!hasEnemies) {
+		swprintf_s(text, L"%s", m_stageLabel);
+		m_enemyCountText.SetColor(ENEMY_COUNT_COLOR);
+	}
+	else if (count > 0) {
+		swprintf_s(text, L"%s   残りの敵 %d", m_stageLabel, count);
+		m_enemyCountText.SetColor(ENEMY_COUNT_COLOR);
+	}
+	else {
+		swprintf_s(text, L"%s   敵を全滅させた", m_stageLabel);
+		m_enemyCountText.SetColor(ENEMY_CLEAR_COLOR);
+	}
+	m_enemyCountText.SetText(text);
+}
+
+void PlayerUI::UpdateBossHp(float deltaTime)
+{
+	bool isVisible = m_boss != nullptr && m_boss->IsBattle() && !m_boss->IsDead();
+	m_bossAlpha = MathUtil::Damp(m_bossAlpha, isVisible ? 1.0f : 0.0f, BOSS_FADE_SPEED, deltaTime);
+	if (m_boss == nullptr || m_bossAlpha <= 0.01f) {
+		return;
+	}
+	float targetRate = MathUtil::Clamp01(static_cast<float>(m_boss->GetHp()) / static_cast<float>(m_boss->GetMaxHp()));
+	m_bossRate = MathUtil::Damp(m_bossRate, targetRate, BOSS_RATE_SPEED, deltaTime);
+	if (m_bossLagRate > m_bossRate) {
+		m_bossLagRate = max(m_bossRate, m_bossLagRate - BOSS_LAG_SPEED * deltaTime);
+	}
+	else {
+		m_bossLagRate = m_bossRate;
+	}
+	m_bossBarBack.SetMulColor(WithAlpha(HP_BAR_BACK_COLOR, m_bossAlpha));
+	m_bossBarBack.Update();
+	m_bossBarLag.SetScale({ m_bossLagRate, 1.0f, 1.0f });
+	m_bossBarLag.SetMulColor(WithAlpha(BOSS_LAG_COLOR, m_bossAlpha));
+	m_bossBarLag.Update();
+	m_bossBar.SetScale({ m_bossRate, 1.0f, 1.0f });
+	m_bossBar.SetMulColor(WithAlpha(BOSS_BAR_COLOR, m_bossAlpha));
+	m_bossBar.Update();
+	SetTextAlpha(m_bossLabel, WHITE, m_bossAlpha);
 }

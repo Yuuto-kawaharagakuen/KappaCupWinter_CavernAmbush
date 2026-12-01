@@ -49,7 +49,9 @@ protected:
 		return true;
 	}
 	virtual void UpdateDeath();
+	virtual void UpdatePaused() {}
 	Vector3 GetForward() const;
+	float GetSwitchDarkness() const;
 
 	CharacterController m_charaCon;
 	ModelRender m_model;

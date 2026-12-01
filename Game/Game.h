@@ -8,6 +8,7 @@ class Fade;
 class GameFlow;
 class EffectManager;
 class Boss;
+class Soldier;
 
 class Game : public IGameObject
 {
@@ -24,11 +25,30 @@ public:
 	}
 
 private:
+	enum EnTransition
+	{
+		enTransition_None,
+		enTransition_Next,
+		enTransition_Back,
+	};
+
+	struct SpawnedSoldier
+	{
+		Soldier* soldier = nullptr;
+		int index = 0;
+		bool isRecorded = false;
+		bool isCaptain = false;
+	};
+
 	void UpdateGameOver();
-	void UpdateStageClear();
+	void UpdateTransition();
 	void UpdateExit();
+	void UpdateSoldiers();
+	void UpdateBossDoor();
+	void StartTransition(EnTransition transition, float fadeTime, const Vector3& color, const wchar_t* caption);
 	bool IsNear(const Vector3& position, float radius) const;
 	void SpawnSoldiers(float fallbackY);
+	void SpawnKey(const Vector3& position);
 	void UpdateBgm();
 
 	Player* m_player = nullptr;
@@ -40,8 +60,14 @@ private:
 	Boss* m_boss = nullptr;
 	Fade* m_fade = nullptr;
 	GameFlow* m_flow = nullptr;
+	std::vector<SpawnedSoldier> m_soldiers;
 	bool m_isGameOver = false;
 	float m_gameOverTimer = 0.0f;
 	float m_clearTime = 0.0f;
-	bool m_isStageClear = false;
+	EnTransition m_transition = enTransition_None;
+	bool m_isExitArmed = true;
+	bool m_isBackArmed = true;
+	float m_doorMessageTimer = 0.0f;
+	float m_clearDelayTimer = 0.0f;
+	float m_transitionFadeInTime = 0.8f;
 };

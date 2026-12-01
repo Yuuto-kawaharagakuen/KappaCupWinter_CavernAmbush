@@ -17,6 +17,10 @@ public:
 	{
 		return m_isDefeated;
 	}
+	bool IsBattle() const
+	{
+		return m_isBattle;
+	}
 
 protected:
 	void OnStart() override;
@@ -54,6 +58,8 @@ private:
 	bool ChooseMoveTarget();
 	void UpdateAttack(float deltaTime);
 	void StartRest(float time);
+	bool ShouldThrowGrenade() const;
+	float GetHorizontalDistanceToPlayer() const;
 	void ShootRifle();
 	void StartThrow();
 	void ReleaseGrenade();
@@ -91,9 +97,8 @@ private:
 	float m_moveTimer = 0.0f;
 	EnAttack m_attack = enAttack_Rest;
 	float m_attackTimer = 0.0f;
-	int m_attackCount = 0;
 	int m_shotsLeft = 0;
-	int m_throwsLeft = 0;
+	float m_grenadeCooldown = 0.0f;
 	bool m_isGrenadeReleased = false;
 	float m_hitCooldown = 0.0f;
 	int m_muzzleBoneId = -1;

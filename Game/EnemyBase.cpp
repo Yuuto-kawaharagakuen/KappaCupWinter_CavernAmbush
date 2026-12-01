@@ -53,6 +53,9 @@ void EnemyBase::Update()
 		return;
 	}
 	if (m_worldPlayer != nullptr && m_worldPlayer->IsWorldPaused()) {
+		if (!IsDead()) {
+			UpdatePaused();
+		}
 		return;
 	}
 
@@ -107,6 +110,11 @@ bool EnemyBase::Damage(int amount, const Vector3& direction)
 	m_damageFlashTimer = DAMAGE_FLASH_TIME;
 	OnDamage();
 	return true;
+}
+
+float EnemyBase::GetSwitchDarkness() const
+{
+	return m_worldPlayer != nullptr ? m_worldPlayer->GetSwitchDarkness() : 0.0f;
 }
 
 void EnemyBase::UpdateDeath()

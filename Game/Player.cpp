@@ -10,6 +10,9 @@
 namespace
 {
 	const float START_YAW = 90.0f;
+	const float LEAN_DISTANCE = 38.0f;
+	const float LEAN_DOWN = 6.0f;
+	const float LEAN_BLEND_SPEED = 10.0f;
 	const float FALL_RESET_DEPTH = 400.0f;
 	const float CAPSULE_RADIUS = 30.0f;
 	const float CAPSULE_HEIGHT = 110.0f;
@@ -19,19 +22,16 @@ namespace
 	const float DIVE_HEAD_CHECK_TOP = 60.0f;
 	const float CEILING_CHECK_START = 15.0f;
 	const float CEILING_CHECK_LENGTH = 3000.0f;
-	const float EYE_HEIGHT = 160.0f;
 	const float WALK_SPEED = 400.0f;
 	const float DIVE_SPEED = 500.0f;
 	const float GRAVITY = 980.0f;
-	const float YAW_SPEED = 150.0f;
-	const float PITCH_SPEED = 100.0f;
+	const float YAW_SPEED = 90.0f;
+	const float PITCH_SPEED = 60.0f;
 	const float PITCH_LIMIT = 80.0f;
+	const float DIVE_PITCH_UP_LIMIT = 65.0f;
+	const float DIVE_PITCH_DOWN_LIMIT = 15.0f;
 	const float STICK_DEADZONE = 0.15f;
-	const float TPS_TARGET_HEIGHT = 50.0f;
-	const float TPS_DISTANCE = 300.0f;
-	const float TPS_HEIGHT = 50.0f;
 	const float CAMERA_BLEND_TIME = 1.6f;
-	const float LOOK_DISTANCE = 100.0f;
 	const float SHOT_INTERVAL = 0.2f;
 	const float MUZZLE_OFFSET = 40.0f;
 	const int MAX_AMMO = 10;
@@ -55,8 +55,7 @@ namespace
 	const float GUN_AIM_YAW = 2.0f;
 	const Vector3 ADS_OFFSET = { 0.0f, 0.0f, 9.0f };
 	const float ADS_TIME = 0.18f;
-	const float ADS_ZOOM = 1.25f;
-	const float ADS_TURN_RATE = 0.4f;
+	const float ADS_TURN_RATE = 0.12f;
 	const float ADS_MOVE_RATE = 0.5f;
 	const float ADS_KICK_RATE = 0.3f;
 	const float ADS_SWAY_RATE = 0.15f;
@@ -92,40 +91,10 @@ namespace
 	const float MOUND_SCALE = 1.0f;
 	const float MOUND_SWELL = 0.35f;
 	const float MOUND_SWELL_SHAKE = 2.5f;
-	const float SWITCH_CUT = 0.5f;
 	const float GUN_LOWER_RATE = 0.3f;
 	const float DARK_HOLD_START = 0.45f;
 	const float DARK_HOLD_END = 0.55f;
 	const float MOUND_POP_RATE = 0.35f;
-	const float SINK_EYE_HEIGHT = 15.0f;
-	const float SINK_LOOK_DOWN = 0.35f;
-	const float RISE_EYE_HEIGHT = 10.0f;
-	const float TPS_POP_START = 0.45f;
-	const float SWITCH_SHAKE = 3.0f;
-	const float SHAKE_FREQUENCY_X = 61.0f;
-	const float SHAKE_FREQUENCY_Y = 47.0f;
-	const float CAMERA_COLLISION_RADIUS = 15.0f;
-	const float CAMERA_COLLISION_BUFFER = 10.0f;
-	const float CAMERA_MIN_DISTANCE = 20.0f;
-
-	struct CameraSweepResult : public btCollisionWorld::ConvexResultCallback
-	{
-		bool isHit = false;
-		float hitFraction = 1.0f;
-		btScalar addSingleResult(btCollisionWorld::LocalConvexResult& convexResult, bool normalInWorldSpace) override
-		{
-			const btCollisionObject* object = convexResult.m_hitCollisionObject;
-			if (object->getUserIndex() == enCollisionAttr_Character
-				|| object->getInternalType() == btCollisionObject::CO_GHOST_OBJECT) {
-				return 1.0f;
-			}
-			if (convexResult.m_hitFraction < hitFraction) {
-				hitFraction = convexResult.m_hitFraction;
-				isHit = true;
-			}
-			return convexResult.m_hitFraction;
-		}
-	};
 }
 
 Player::Player()
@@ -135,9 +104,6 @@ Player::Player()
 Player::~Player()
 {
 	SoundList::StopLoop(m_diveMoveSound);
-	if (m_baseViewAngle > 0.0f) {
-		g_camera3D->SetViewAngle(m_baseViewAngle);
-	}
 }
 
 bool Player::Start()
@@ -158,17 +124,14 @@ bool Player::Start()
 	m_yaw = START_YAW;
 	m_lastYaw = START_YAW;
 	UpdateAxes();
-	g_camera3D->SetNear(0.5f);
-	g_camera3D->SetFar(20000.0f);
-	m_baseViewAngle = g_camera3D->GetViewAngle();
+	m_camera.Init();
 	g_k2Engine->SetDrawVectorEnable();
 	m_gunModel.Init(GUN_MODEL_PATH);
 	m_gunModel.SetShadowCasterFlag(false);
 	m_moundModel.Init(MOUND_MODEL_PATH);
 	m_sandSplash.Init(true);
-	m_cameraCollider.Create(CAMERA_COLLISION_RADIUS);
 	m_gunModel.SetScale({ GUN_SCALE, GUN_SCALE, GUN_SCALE });
-	UpdateCamera();
+	m_camera.Update(*this);
 	UpdateGun();
 	return true;
 }
@@ -182,7 +145,12 @@ void Player::Update()
 		Rotate();
 	}
 	Move();
-	UpdateCamera();
+	UpdateLean();
+	UpdateSwitch();
+	m_camera.Update(*this);
+	if (IsDiving()) {
+		g_k2Engine->DrawVector(m_forward * 100.0f, m_position, "player");
+	}
 	UpdateGun();
 	UpdateMound();
 	m_sandSplash.Update(g_gameTime->GetFrameDeltaTime());
@@ -272,7 +240,7 @@ void Player::UpdateReload()
 		return;
 	}
 
-	if (IsDiving() && !IsSwitching() && m_ammo < MAX_AMMO && g_pad[0]->IsTrigger(enButtonX)) {
+	if (IsDiving() && !IsSwitching() && m_ammo < MAX_AMMO /* && g_pad[0]->IsTrigger(enButtonX)*/) {
 		m_isReloading = true;
 		m_reloadTimer = 0.0f;
 	}
@@ -458,7 +426,7 @@ bool Player::HasHeadroom() const
 	start.setOrigin(btVector3(m_position.x, m_position.y + diveTop - HEADROOM_CHECK_RADIUS, m_position.z));
 	end.setIdentity();
 	end.setOrigin(btVector3(m_position.x, m_position.y + surfaceTop - HEADROOM_CHECK_RADIUS, m_position.z));
-	CameraSweepResult result;
+	HitUtil::StaticSweepResult result;
 	PhysicsWorld::GetInstance()->ConvexSweepTest(static_cast<const btConvexShape*>(m_headroomCollider.GetBody()), start, end, result);
 	return !result.isHit;
 }
@@ -476,7 +444,7 @@ bool Player::IsDiveHeadBlocked(const Vector3& from, const Vector3& to) const
 	start.setOrigin(btVector3(from.x, from.y + headOffset, from.z));
 	end.setIdentity();
 	end.setOrigin(btVector3(to.x, to.y + headOffset, to.z));
-	CameraSweepResult result;
+	HitUtil::StaticSweepResult result;
 	PhysicsWorld::GetInstance()->ConvexSweepTest(static_cast<const btConvexShape*>(m_diveHeadCollider.GetBody()), start, end, result);
 	return result.isHit;
 }
@@ -488,7 +456,7 @@ bool Player::HasCeilingAbove(const Vector3& position) const
 	start.setOrigin(btVector3(position.x, position.y + CEILING_CHECK_START, position.z));
 	end.setIdentity();
 	end.setOrigin(btVector3(position.x, position.y + CEILING_CHECK_LENGTH, position.z));
-	CameraSweepResult result;
+	HitUtil::StaticSweepResult result;
 	PhysicsWorld::GetInstance()->ConvexSweepTest(static_cast<const btConvexShape*>(m_diveHeadCollider.GetBody()), start, end, result);
 	return result.isHit;
 }
@@ -517,12 +485,17 @@ void Player::Rotate()
 	if (fabsf(stickX) < STICK_DEADZONE) {
 		stickX = 0.0f;
 	}
-	if (fabsf(stickY) < STICK_DEADZONE || IsDiving()) {
+	if (fabsf(stickY) < STICK_DEADZONE) {
 		stickY = 0.0f;
 	}
 
 	float turnRate = 1.0f - (1.0f - ADS_TURN_RATE) * GetAimRate();
 	m_yaw += stickX * YAW_SPEED * turnRate * deltaTime;
+	if (IsDiving()) {
+		m_divePitch = MathUtil::Clamp(m_divePitch + stickY * PITCH_SPEED * deltaTime, -DIVE_PITCH_DOWN_LIMIT, DIVE_PITCH_UP_LIMIT);
+		UpdateAxes();
+		return;
+	}
 	m_pitch += stickY * PITCH_SPEED * turnRate * deltaTime;
 	if (m_pitch > PITCH_LIMIT) {
 		m_pitch = PITCH_LIMIT;
@@ -588,7 +561,7 @@ void Player::Move()
 	}
 }
 
-void Player::UpdateCamera()
+void Player::UpdateSwitch()
 {
 	float deltaTime = g_gameTime->GetFrameDeltaTime();
 	float blendTarget = IsDiving() ? 1.0f : 0.0f;
@@ -613,93 +586,6 @@ void Player::UpdateCamera()
 		m_sandSplash.Play(m_position, false);
 		SoundList::Play(SoundId::PlayerSurface, SURFACE_VOLUME);
 	}
-
-	bool isUnderView = isDiveSwitch ? progress >= SWITCH_CUT : progress < SWITCH_CUT;
-	Vector3 cameraPos;
-	Vector3 cameraTarget;
-	float shake = 0.0f;
-	if (isUnderView) {
-		Vector3 tpsTarget = m_position;
-		tpsTarget.y += TPS_TARGET_HEIGHT;
-		Vector3 tpsPos = tpsTarget - m_forward * TPS_DISTANCE + Vector3::Up * TPS_HEIGHT;
-		if (isDiveSwitch && IsSwitching()) {
-			float rate = (progress - SWITCH_CUT) / (1.0f - SWITCH_CUT);
-			float pull = TPS_POP_START + (1.0f - TPS_POP_START) * (1.0f - (1.0f - rate) * (1.0f - rate));
-			tpsPos = tpsTarget + (tpsPos - tpsTarget) * pull;
-			shake = SWITCH_SHAKE * (1.0f - rate);
-		}
-		else if (!isDiveSwitch) {
-			float rate = progress / SWITCH_CUT;
-			shake = SWITCH_SHAKE * rate;
-		}
-		cameraPos = ResolveCameraCollision(tpsTarget, tpsPos);
-		cameraTarget = tpsTarget;
-	}
-	else {
-		Vector3 lookDir = GetLookDirection();
-		float eyeHeight = EYE_HEIGHT;
-		if (isDiveSwitch) {
-			float rate = progress / SWITCH_CUT;
-			eyeHeight = EYE_HEIGHT + (SINK_EYE_HEIGHT - EYE_HEIGHT) * rate * rate;
-			lookDir.y -= SINK_LOOK_DOWN * rate;
-			shake = SWITCH_SHAKE * rate;
-		}
-		else if (IsSwitching()) {
-			float rate = (progress - SWITCH_CUT) / (1.0f - SWITCH_CUT);
-			eyeHeight = RISE_EYE_HEIGHT + (EYE_HEIGHT - RISE_EYE_HEIGHT) * MathUtil::EaseOutBack(rate);
-			shake = SWITCH_SHAKE * (1.0f - rate);
-		}
-		cameraPos = m_position;
-		cameraPos.y += eyeHeight;
-		m_eyeHeight = eyeHeight;
-		cameraTarget = cameraPos + lookDir * LOOK_DISTANCE;
-	}
-
-	if (shake > 0.0f) {
-		m_shakeTime += deltaTime;
-		Vector3 right = Cross(Vector3::Up, m_forward);
-		Vector3 offset = right * sinf(m_shakeTime * SHAKE_FREQUENCY_X) + Vector3::Up * sinf(m_shakeTime * SHAKE_FREQUENCY_Y + 1.3f);
-		cameraPos += offset * shake;
-		cameraTarget += offset * shake * 0.5f;
-	}
-
-	g_camera3D->SetPosition(cameraPos);
-	g_camera3D->SetTarget(cameraTarget);
-	g_camera3D->SetUp(Vector3::Up);
-	float aimRate = GetAimRate();
-	g_camera3D->SetViewAngle(m_baseViewAngle / (1.0f + (ADS_ZOOM - 1.0f) * aimRate));
-
-	if (IsDiving()) {
-		g_k2Engine->DrawVector(m_forward * 100.0f, m_position, "player");
-	}
-}
-
-Vector3 Player::ResolveCameraCollision(const Vector3& target, const Vector3& desired) const
-{
-	Vector3 toCamera = desired - target;
-	float distance = toCamera.Length();
-	if (distance < 0.01f) {
-		return desired;
-	}
-
-	btTransform start;
-	start.setIdentity();
-	start.setOrigin(btVector3(target.x, target.y, target.z));
-	btTransform end;
-	end.setIdentity();
-	end.setOrigin(btVector3(desired.x, desired.y, desired.z));
-	CameraSweepResult result;
-	PhysicsWorld::GetInstance()->ConvexSweepTest(static_cast<const btConvexShape*>(m_cameraCollider.GetBody()), start, end, result);
-	if (!result.isHit) {
-		return desired;
-	}
-
-	toCamera.Normalize();
-	float safeDistance = distance * result.hitFraction - CAMERA_COLLISION_BUFFER;
-	if (safeDistance < CAMERA_MIN_DISTANCE) {
-		safeDistance = CAMERA_MIN_DISTANCE;
-	}
-	return target + toCamera * safeDistance;
 }
 
 void Player::UpdateGun()
@@ -725,6 +611,9 @@ void Player::UpdateGun()
 	m_gunKick *= expf(-GUN_KICK_DECAY * deltaTime);
 	if (isLowering) {
 		m_gunRaise = fminf(m_gunRaise, 1.0f - GetSwitchProgress() / GUN_LOWER_RATE);
+	}
+	else if (IsDead()) {
+		m_gunRaise = MathUtil::Clamp(m_gunRaise - GUN_RAISE_SPEED * 0.6f * deltaTime, 0.0f, 1.0f);
 	}
 	else {
 		if (m_isRaiseSoundPending) {
@@ -768,7 +657,8 @@ void Player::UpdateGun()
 	offset.z -= kick * GUN_KICK_BACK;
 
 	Vector3 gunPos = m_position;
-	gunPos.y += m_eyeHeight;
+	gunPos.y += m_camera.GetEyeHeight();
+	gunPos += m_leanOffset;
 	gunPos += right * offset.x + up * offset.y + forward * offset.z;
 
 	Quaternion localRot;
@@ -779,6 +669,11 @@ void Player::UpdateGun()
 	gunRot.Multiply(localRot, swayRot);
 	Quaternion finalRot;
 	finalRot.Multiply(gunRot, rotation);
+	if (fabsf(m_lean) > 0.001f) {
+		Quaternion roll;
+		roll.SetRotation(forward, Math::DegToRad(-LEAN_ROLL * m_lean));
+		finalRot.Multiply(roll);
+	}
 
 	m_gunPosition = gunPos;
 	m_gunRotation = finalRot;
@@ -792,7 +687,7 @@ void Player::UpdateMound()
 	float deltaTime = g_gameTime->GetFrameDeltaTime();
 	float progress = GetSwitchProgress();
 	bool isDiveSwitch = IsDiving();
-	m_isMoundVisible = isDiveSwitch ? progress >= SWITCH_CUT : progress < SWITCH_CUT;
+	m_isMoundVisible = IsUnderView();
 	if (!m_isMoundVisible) {
 		m_moundMoveWeight = 0.0f;
 		return;
@@ -836,4 +731,28 @@ void Player::Render(RenderContext& rc)
 		m_gunModel.Draw(rc);
 	}
 	m_sandSplash.Draw(rc);
+}
+
+void Player::UpdateLean()
+{
+	float target = 0.0f;
+	if (!IsDead() && !IsDiving() && !IsSwitching()) {
+		if (g_pad[0]->IsPress(enButtonLB1)) {
+			target -= 1.0f;
+		}
+		if (g_pad[0]->IsPress(enButtonRB1)) {
+			target += 1.0f;
+		}
+	}
+	m_lean = MathUtil::Damp(m_lean, target, LEAN_BLEND_SPEED, g_gameTime->GetFrameDeltaTime());
+	if (fabsf(m_lean) < 0.001f || IsDiving() || IsSwitching()) {
+		m_leanOffset = Vector3::Zero;
+		return;
+	}
+	Vector3 right = Cross(Vector3::Up, m_forward);
+	right.Normalize();
+	Vector3 eye = m_position;
+	eye.y += m_camera.GetEyeHeight();
+	Vector3 desired = eye + right * (LEAN_DISTANCE * m_lean) - Vector3::Up * (LEAN_DOWN * fabsf(m_lean));
+	m_leanOffset = m_camera.ResolveCollision(eye, desired) - eye;
 }

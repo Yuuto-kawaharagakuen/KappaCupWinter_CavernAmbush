@@ -68,7 +68,8 @@ namespace
 	const int SIGHT_RAY_RETRY_NUM = 4;
 
 	const float FIRST_ATTACK_DELAY = 1.2f;
-	const int RIFLE_BURST = 4;
+	const int RIFLE_BURST_MIN = 4;
+	const int RIFLE_BURST_MAX = 8;
 	const float RIFLE_INTERVAL = 0.22f;
 	const float RIFLE_REST_TIME = 1.3f;
 	const float NO_SIGHT_RETRY_TIME = 0.5f;
@@ -77,13 +78,23 @@ namespace
 	const float SHOT_VOLUME = 0.6f;
 	const float SHOT_SOUND_RANGE = 4000.0f;
 	const float FLASH_SCALE = 1.5f;
-	const int GRENADE_EVERY = 3;
-	const int GRENADE_COUNT = 3;
+	struct GrenadeChance
+	{
+		float maxDistance;
+		float rate;
+	};
+	const GrenadeChance GRENADE_CHANCES[] = {
+		{ 250.0f, 0.6f },
+		{ 600.0f, 0.35f },
+		{ 1000.0f, 0.2f },
+		{ FLT_MAX, 0.15f },
+	};
+	const float GRENADE_COOLDOWN = 2.0f;
 	const int GRENADE_DAMAGE = 30;
 	const float THROW_ANIMATION_SPEED = 1.6f;
 	const float THROW_RELEASE_TIME = 38.0f / 30.0f / THROW_ANIMATION_SPEED;
 	const float THROW_TIME = 66.0f / 30.0f / THROW_ANIMATION_SPEED;
-	const float GRENADE_REST_TIME = 1.8f;
+	const float GRENADE_REST_TIME = 0.5f;
 	const float GRENADE_TARGET_SPREAD = 70.0f;
 	const float GRENADE_FLIGHT_SPEED = 650.0f;
 	const float GRENADE_FLIGHT_MIN = 0.8f;
@@ -184,6 +195,9 @@ void Boss::UpdateAlive()
 	float deltaTime = g_gameTime->GetFrameDeltaTime();
 	if (m_hitCooldown > 0.0f) {
 		m_hitCooldown -= deltaTime;
+	}
+	if (m_grenadeCooldown > 0.0f) {
+		m_grenadeCooldown -= deltaTime;
 	}
 
 	UpdateHover(deltaTime);
@@ -296,16 +310,13 @@ void Boss::UpdateAttack(float deltaTime)
 		if (m_attackTimer > 0.0f) {
 			break;
 		}
-		if ((m_attackCount + 1) % GRENADE_EVERY == 0) {
-			m_attackCount++;
+		if (ShouldThrowGrenade()) {
 			m_attack = enAttack_Grenade;
-			m_throwsLeft = GRENADE_COUNT;
 			StartThrow();
 		}
 		else if (CanSeePlayer()) {
-			m_attackCount++;
 			m_attack = enAttack_Rifle;
-			m_shotsLeft = RIFLE_BURST;
+			m_shotsLeft = RIFLE_BURST_MIN + rand() % (RIFLE_BURST_MAX - RIFLE_BURST_MIN + 1);
 			m_attackTimer = 0.0f;
 		}
 		else {
@@ -331,13 +342,7 @@ void Boss::UpdateAttack(float deltaTime)
 		if (m_attackTimer > 0.0f) {
 			break;
 		}
-		m_throwsLeft--;
-		if (m_throwsLeft > 0) {
-			StartThrow();
-		}
-		else {
-			StartRest(GRENADE_REST_TIME);
-		}
+		StartRest(GRENADE_REST_TIME);
 		break;
 	}
 }
@@ -346,6 +351,30 @@ void Boss::StartRest(float time)
 {
 	m_attack = enAttack_Rest;
 	m_attackTimer = time;
+}
+
+float Boss::GetHorizontalDistanceToPlayer() const
+{
+	if (m_player == nullptr) {
+		return FLT_MAX;
+	}
+	Vector3 diff = m_player->GetPosition() - m_position;
+	diff.y = 0.0f;
+	return diff.Length();
+}
+
+bool Boss::ShouldThrowGrenade() const
+{
+	if (m_grenadeCooldown > 0.0f) {
+		return false;
+	}
+	float distance = GetHorizontalDistanceToPlayer();
+	for (const GrenadeChance& chance : GRENADE_CHANCES) {
+		if (distance <= chance.maxDistance) {
+			return Random01() < chance.rate;
+		}
+	}
+	return false;
 }
 
 void Boss::ShootRifle()
@@ -381,6 +410,7 @@ void Boss::StartThrow()
 void Boss::ReleaseGrenade()
 {
 	m_isGrenadeReleased = true;
+	m_grenadeCooldown = GRENADE_COOLDOWN;
 	if (m_player == nullptr) {
 		return;
 	}
@@ -415,6 +445,10 @@ void Boss::TurnToPlayer(float deltaTime)
 
 void Boss::PlayClip(EnAnimationClip clip, float speed, float blendTime)
 {
+	if (clip == m_currentAnimation && clip != enAnimationClip_Idle) {
+		m_model.PlayAnimation(enAnimationClip_Idle, 0.0f);
+		blendTime = 0.0f;
+	}
 	m_model.PlayAnimation(clip, blendTime);
 	m_model.SetAnimationSpeed(speed);
 	m_currentAnimation = clip;

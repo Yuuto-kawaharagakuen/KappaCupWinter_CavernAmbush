@@ -12,6 +12,12 @@ public:
 		enState_Alert,
 		enState_Attack,
 	};
+	enum EnType
+	{
+		enType_Normal,
+		enType_Shield,
+		enType_Captain,
+	};
 
 	Soldier();
 	~Soldier();
@@ -19,6 +25,14 @@ public:
 	void SetYaw(float yaw)
 	{
 		m_yaw = yaw;
+	}
+	void SetType(EnType type)
+	{
+		m_type = type;
+	}
+	EnType GetType() const
+	{
+		return m_type;
 	}
 	void AddPatrolPoint(const Vector3& point)
 	{
@@ -34,9 +48,19 @@ protected:
 	void UpdateAlive() override;
 	void OnDamage() override;
 	void OnDead() override;
+	bool CanTakeDamage(const Vector3& direction) const override;
 	void Render(RenderContext& rc) override;
 
 private:
+	enum EnCoverPhase
+	{
+		enCoverPhase_None,
+		enCoverPhase_Move,
+		enCoverPhase_Hide,
+		enCoverPhase_LeanOut,
+		enCoverPhase_LeanShoot,
+		enCoverPhase_LeanBack,
+	};
 	enum EnAnimationClip
 	{
 		enAnimationClip_Idle,
@@ -55,6 +79,16 @@ private:
 	void UpdatePatrol(float deltaTime);
 	void UpdateAlert(float deltaTime);
 	void UpdateAttack(float deltaTime);
+	void UpdateAttackStrafe(float deltaTime, bool isTracking);
+	void UpdateCaptainAttack(float deltaTime, bool isTracking);
+	void UpdateCaptainGrenade(float deltaTime);
+	void ThrowGrenade(const Vector3& target);
+	bool FindCover();
+	bool FindFloor(const Vector3& position, Vector3& floorPosition) const;
+	bool StepTo(const Vector3& target, float speed);
+	void UpdateLean(float deltaTime);
+	void InitShield();
+	void UpdateShield();
 	bool ChooseAttackMove();
 	bool IsReachable(const Vector3& target, Vector3& floorPosition) const;
 	void ChangeState(EnState state);
@@ -67,6 +101,7 @@ private:
 	void ApproachLookingAround(const Vector3& target, float deltaTime);
 	void Shoot();
 	void UpdateMark(float deltaTime);
+	void UpdatePaused() override;
 	void UpdateAnimation();
 	void UpdateFootstep(bool isWalking, float animationSpeed);
 	Vector3 GetEyePosition() const;
@@ -104,4 +139,17 @@ private:
 	FontRender m_mark;
 	float m_markTimer = 0.0f;
 	bool m_isMarkVisible = false;
+
+	EnType m_type = enType_Normal;
+	ModelRender m_shield;
+	mutable bool m_isShieldHit = false;
+	EnCoverPhase m_coverPhase = enCoverPhase_None;
+	Vector3 m_coverPosition = Vector3::Zero;
+	Vector3 m_peekPosition = Vector3::Zero;
+	float m_coverTimer = 0.0f;
+	float m_coverSearchTimer = 0.0f;
+	int m_leanShots = 0;
+	float m_leanSide = 1.0f;
+	float m_lean = 0.0f;
+	float m_grenadeTimer = 0.0f;
 };

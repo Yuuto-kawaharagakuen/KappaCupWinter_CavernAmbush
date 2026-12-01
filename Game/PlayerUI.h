@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 class Player;
+class Boss;
 
 class PlayerUI : public IGameObject
 {
@@ -17,6 +18,16 @@ public:
 	}
 	void NotifyHit(const Vector3& worldPosition, int damage, bool isKill);
 	void ShowMessage(const wchar_t* text, float duration);
+	void SetBoss(Boss* boss)
+	{
+		m_boss = boss;
+	}
+	void SetEnemyCount(int count, bool hasEnemies);
+	void ShowAreaTitle(const wchar_t* label, const wchar_t* name, float delay);
+	void SetKeyVisible(bool isVisible)
+	{
+		m_isKeyVisible = isVisible;
+	}
 
 private:
 	static const int AMMO_PIP_NUM = 10;
@@ -78,11 +89,38 @@ private:
 	void UpdateSwitchFade();
 	void UpdateScope();
 	void UpdateMessage(float deltaTime);
+	void InitStageInfo();
+	void UpdateBossHp(float deltaTime);
+	void InitAreaTitle();
+	void UpdateAreaTitle(float deltaTime);
 
 	Player* m_player = nullptr;
+	Boss* m_boss = nullptr;
+
+	FontRender m_enemyCountText;
+	int m_enemyCount = -1;
+	const wchar_t* m_stageLabel = L"";
+	bool m_isEnemyCountVisible = false;
+	FontRender m_keyText;
+	bool m_isKeyVisible = false;
+
+	SpriteRender m_bossBarBack;
+	SpriteRender m_bossBarLag;
+	SpriteRender m_bossBar;
+	FontRender m_bossLabel;
+	float m_bossRate = 1.0f;
+	float m_bossLagRate = 1.0f;
+	float m_bossAlpha = 0.0f;
 
 	FontRender m_messageText;
 	float m_messageTimer = 0.0f;
+
+	SpriteRender m_areaShade;
+	SpriteRender m_areaLine;
+	FontRender m_areaLabel;
+	FontRender m_areaName;
+	float m_areaTimer = 0.0f;
+	bool m_isAreaTitleActive = false;
 
 	SpriteRender m_vignette;
 	SpriteRender m_switchFade;

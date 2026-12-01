@@ -3,6 +3,25 @@
 
 namespace HitUtil
 {
+	struct StaticSweepResult : public btCollisionWorld::ConvexResultCallback
+	{
+		bool isHit = false;
+		float hitFraction = 1.0f;
+		btScalar addSingleResult(btCollisionWorld::LocalConvexResult& convexResult, bool normalInWorldSpace) override
+		{
+			const btCollisionObject* object = convexResult.m_hitCollisionObject;
+			if (object->getUserIndex() == enCollisionAttr_Character
+				|| object->getInternalType() == btCollisionObject::CO_GHOST_OBJECT) {
+				return 1.0f;
+			}
+			if (convexResult.m_hitFraction < hitFraction) {
+				hitFraction = convexResult.m_hitFraction;
+				isHit = true;
+			}
+			return convexResult.m_hitFraction;
+		}
+	};
+
 	inline float ClosestSegmentSegment(
 		const Vector3& p1, const Vector3& q1,
 		const Vector3& p2, const Vector3& q2,

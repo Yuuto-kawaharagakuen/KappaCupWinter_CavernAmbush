@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "SandSplash.h"
+#include "PlayerCamera.h"
 
 class Player : public IGameObject
 {
@@ -10,6 +11,10 @@ public:
 		enState_Surface,
 		enState_Dive,
 	};
+
+	static constexpr float EYE_HEIGHT = 160.0f;
+	static constexpr float SWITCH_CUT = 0.5f;
+	static constexpr float LEAN_ROLL = 9.0f;
 
 	Player();
 	~Player();
@@ -52,6 +57,23 @@ public:
 	bool IsWorldPaused() const
 	{
 		return IsSwitching() && !IsDead();
+	}
+	bool IsUnderView() const
+	{
+		float progress = GetSwitchProgress();
+		return IsDiving() ? progress >= SWITCH_CUT : progress < SWITCH_CUT;
+	}
+	float GetLean() const
+	{
+		return m_lean;
+	}
+	float GetDivePitch() const
+	{
+		return m_divePitch;
+	}
+	const Vector3& GetLeanOffset() const
+	{
+		return m_leanOffset;
 	}
 	Vector3 GetLookDirection() const;
 	bool CanShoot() const;
@@ -119,10 +141,10 @@ private:
 	void Rotate();
 	void UpdateAxes();
 	void Move();
-	void UpdateCamera();
-	Vector3 ResolveCameraCollision(const Vector3& target, const Vector3& desired) const;
+	void UpdateSwitch();
 	void UpdateGun();
 	void UpdateMound();
+	void UpdateLean();
 
 	CharacterController m_charaCon;
 	CharacterController m_diveCharaCon;
@@ -130,7 +152,7 @@ private:
 	bool m_isSurfaceBlocked = false;
 	SphereCollider m_headroomCollider;
 	SphereCollider m_diveHeadCollider;
-	SphereCollider m_cameraCollider;
+	PlayerCamera m_camera;
 	ModelRender m_gunModel;
 	ModelRender m_moundModel;
 	SandSplash m_sandSplash;
@@ -170,12 +192,12 @@ private:
 	float m_moundMoveWeight = 0.0f;
 	bool m_isMoundVisible = false;
 	bool m_isSurfaceBurstDone = true;
-	float m_shakeTime = 0.0f;
-	float m_eyeHeight = 160.0f;
 	float m_aimBlend = 0.0f;
-	float m_baseViewAngle = 0.0f;
 	Vector3 m_gunPosition = Vector3::Zero;
 	Quaternion m_gunRotation = Quaternion::Identity;
 	bool m_isStartDiving = false;
+	float m_lean = 0.0f;
+	float m_divePitch = 0.0f;
+	Vector3 m_leanOffset = Vector3::Zero;
 
 };

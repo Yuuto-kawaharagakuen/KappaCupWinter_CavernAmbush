@@ -8,8 +8,8 @@
 namespace
 {
 	const float BULLET_SPEED = 3000.0f;
-	const float BULLET_RANGE = 800.0f;
-	const float BULLET_RADIUS = 10.0f;
+	const float BULLET_RANGE = 10000.0f;
+	const float BULLET_RADIUS = 5.0f;
 	const char* const MODEL_PATH = "Assets/modelData/SandBullet.tkm";
 	const int BULLET_DAMAGE = 10;
 }

@@ -27,7 +27,9 @@
     <ClCompile Include="Soldier.cpp" />
     <ClCompile Include="Boss.cpp" />
     <ClCompile Include="Grenade.cpp" />
+    <ClCompile Include="KeyItem.cpp" />
     <ClCompile Include="PlayerUI.cpp" />
+    <ClCompile Include="PlayerCamera.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h" />
@@ -54,6 +56,8 @@
     <ClInclude Include="Soldier.h" />
     <ClInclude Include="Boss.h" />
     <ClInclude Include="Grenade.h" />
+    <ClInclude Include="KeyItem.h" />
     <ClInclude Include="PlayerUI.h" />
+    <ClInclude Include="PlayerCamera.h" />
   </ItemGroup>
 </Project>

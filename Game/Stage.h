@@ -45,6 +45,14 @@ public:
 	{
 		return m_backPosition;
 	}
+	bool HasBack() const
+	{
+		return m_hasBack;
+	}
+	const std::vector<Vector3>& GetLampPositions() const
+	{
+		return m_lampPositions;
+	}
 
 private:
 	struct Lantern
@@ -54,15 +62,45 @@ private:
 		ModelRender rope;
 	};
 
-	struct Sandbag
+	struct PropInstance
 	{
-		ModelRender model;
-		std::vector<std::unique_ptr<BoxCollider>> colliders;
-		std::vector<std::unique_ptr<RigidBody>> rigidBodies;
+		Vector3 position = Vector3::Zero;
+		Quaternion rotation = Quaternion::Identity;
+		Vector3 scale = Vector3::One;
 	};
 
+	struct PropGroup
+	{
+		std::wstring name;
+		std::vector<PropInstance> instances;
+		ModelRender model;
+	};
+
+	struct Campfire
+	{
+		ModelRender flames[3];
+		std::unique_ptr<PointLight> light;
+		Vector3 position = Vector3::Zero;
+		float phase = 0.0f;
+	};
+
+	struct Vista
+	{
+		ModelRender floor;
+		ModelRender wall;
+		std::vector<std::unique_ptr<PointLight>> lights;
+		Vector3 mouth = Vector3::Zero;
+		BoxCollider barrierCollider;
+		RigidBody barrierRigidBody;
+	};
+
+	void InitVista(const char* levelFilePath);
+	void AddCampfire(const Vector3& position);
+	void UpdateCampfires(float deltaTime);
 	void AddLantern(const Vector3& position);
-	void AddSandbag(const LevelObjectData& objData);
+	static bool IsBoxProp(const wchar_t* name);
+	void AddBoxProp(const LevelObjectData& objData);
+	void InitPropGroups();
 	void InitBarrier(const Vector3& position);
 	void InitSky();
 	void InitOutdoorModel(const LevelObjectData& objData);
@@ -79,9 +117,14 @@ private:
 	float m_outdoorStartX = 0.0f;
 	std::vector<std::unique_ptr<PointLight>> m_pointLights;
 	std::vector<std::unique_ptr<Lantern>> m_lanterns;
-	std::vector<std::unique_ptr<Sandbag>> m_sandbags;
+	std::vector<std::unique_ptr<PropGroup>> m_propGroups;
+	std::vector<std::unique_ptr<BoxCollider>> m_propColliders;
+	std::vector<std::unique_ptr<RigidBody>> m_propRigidBodies;
 	std::vector<Vector3> m_lampPositions;
 	float m_lanternEmission = 1.0f;
+	std::vector<std::unique_ptr<Campfire>> m_campfires;
+	std::unique_ptr<Vista> m_vista;
+	float m_campfireEmission = 1.0f;
 	BoxCollider m_barrierCollider;
 	RigidBody m_barrierRigidBody;
 	Vector3 m_playerStartPosition = Vector3::Zero;
@@ -93,4 +136,5 @@ private:
 	Vector3 m_bossStartPosition = Vector3::Zero;
 	bool m_hasBossStart = false;
 	Vector3 m_backPosition = Vector3::Zero;
+	bool m_hasBack = false;
 };

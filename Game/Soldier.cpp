@@ -2,6 +2,7 @@
 #include "Soldier.h"
 #include "Player.h"
 #include "EnemyBullet.h"
+#include "Grenade.h"
 #include "EffectManager.h"
 #include "SoundList.h"
 #include "MathUtil.h"
@@ -31,7 +32,6 @@ namespace
 	const float ANIMATION_BLEND_TIME = 0.2f;
 	const float SHOOT_BLEND_TIME = 0.05f;
 	const float WALK_ANIMATION_THRESHOLD = 10.0f;
-	const int MAX_HP = 50;
 	const float CAPSULE_RADIUS = 30.0f;
 	const float CAPSULE_HEIGHT = 120.0f;
 
@@ -65,7 +65,6 @@ namespace
 	const float ALERT_LOOK_SPEED = 1.6f;
 	const float ALERT_LOOK_ANGLE = 70.0f;
 
-	const float SHOT_INTERVAL = 1.1f;
 	const float FIRST_SHOT_DELAY = 0.5f;
 	const float SHOT_VOLUME = 0.5f;
 	const float SHOT_SOUND_RANGE = 3500.0f;
@@ -83,16 +82,12 @@ namespace
 	const float MUZZLE_RIGHT = -6.0f;
 	const float ENEMY_FLASH_SCALE = 1.1f;
 
-	const float ATTACK_MOVE_SPEED = 220.0f;
 	const float ATTACK_MOVE_TIMEOUT = 2.0f;
 	const float ATTACK_HOLD_TIME_MIN = 1.4f;
 	const float ATTACK_HOLD_TIME_RANGE = 1.2f;
 	const float ATTACK_FIRST_HOLD_TIME = 1.0f;
 	const float ATTACK_RETRY_TIME = 0.5f;
 	const float ATTACK_REAIM_DELAY = 0.35f;
-	const float ATTACK_STRAFE_MIN = 150.0f;
-	const float ATTACK_STRAFE_RANGE = 150.0f;
-	const float ATTACK_PREFERRED_DISTANCE = 700.0f;
 	const float ATTACK_RADIAL_LIMIT = 200.0f;
 	const float ATTACK_FLOOR_RAY_UP = 150.0f;
 	const float ATTACK_FLOOR_RAY_DOWN = 300.0f;
@@ -107,6 +102,67 @@ namespace
 	const Vector4 MARK_ATTACK_COLOR = { 1.0f, 0.25f, 0.2f, 1.0f };
 	const Vector4 MARK_SHADOW_COLOR = { 0.0f, 0.0f, 0.0f, 0.6f };
 	const float MARK_SUSPICION_BLEND = 0.7f;
+
+	struct TypeParam
+	{
+		int maxHp;
+		float modelScale;
+		float shotInterval;
+		float preferredDistance;
+		float strafeMin;
+		float strafeRange;
+		float attackMoveSpeed;
+	};
+	const TypeParam TYPE_PARAMS[] = {
+		{ 50, 1.0f, 1.1f, 700.0f, 150.0f, 150.0f, 220.0f },
+		{ 70, 1.0f, 1.5f, 380.0f, 40.0f, 60.0f, 150.0f },
+		{ 120, 1.12f, 0.9f, 650.0f, 150.0f, 150.0f, 220.0f },
+	};
+
+	const char* const SHIELD_MODEL_PATH = "Assets/modelData/Prop_RiotShield.tkm";
+	const float SHIELD_FORWARD = 42.0f;
+	const float SHIELD_SIDE = -14.0f;
+	const float SHIELD_HEIGHT = 28.0f;
+	const float SHIELD_BLOCK_ANGLE = 70.0f;
+	const float SHIELD_DROP_FORWARD = 60.0f;
+	const float SHIELD_DROP_HEIGHT = 3.0f;
+
+	const float CAPTAIN_GRENADE_FIRST_DELAY = 3.0f;
+	const float CAPTAIN_GRENADE_INTERVAL = 7.0f;
+	const float CAPTAIN_GRENADE_MIN_DISTANCE = 300.0f;
+	const float CAPTAIN_GRENADE_MAX_DISTANCE = 1200.0f;
+	const int CAPTAIN_GRENADE_DAMAGE = 25;
+	const float GRENADE_HAND_HEIGHT = 165.0f;
+	const float GRENADE_HAND_FORWARD = 30.0f;
+	const float GRENADE_GRAVITY = 980.0f;
+	const float GRENADE_FLIGHT_SPEED = 650.0f;
+	const float GRENADE_FLIGHT_MIN = 0.8f;
+	const float GRENADE_FLIGHT_MAX = 1.6f;
+	const float GRENADE_TARGET_SPREAD = 60.0f;
+
+	const float COVER_SEARCH_INTERVAL = 1.5f;
+	const float COVER_RETRY_DELAY = 2.0f;
+	const float COVER_RADII[] = { 200.0f, 340.0f };
+	const int COVER_DIRECTION_NUM = 16;
+	const float COVER_MIN_PLAYER_DISTANCE = 350.0f;
+	const float COVER_MOVE_TIMEOUT = 3.0f;
+	const float COVER_HIDE_TIME_MIN = 1.0f;
+	const float COVER_HIDE_TIME_RANGE = 1.0f;
+	const float LEAN_STEP = 80.0f;
+	const float LEAN_SPEED = 170.0f;
+	const float LEAN_ANGLE = 14.0f;
+	const float LEAN_BLEND_SPEED = 8.0f;
+	const int LEAN_SHOTS_MIN = 2;
+	const int LEAN_SHOTS_RANGE = 2;
+	const float LEAN_SHOT_INTERVAL = 0.45f;
+	const float LEAN_FIRST_SHOT_DELAY = 0.25f;
+	const float LEAN_SHOOT_TIMEOUT = 2.5f;
+	const float STEP_ARRIVE_DISTANCE = 8.0f;
+
+	const TypeParam& GetTypeParam(Soldier::EnType type)
+	{
+		return TYPE_PARAMS[type];
+	}
 
 	float AngleDiff(float from, float to)
 	{
@@ -139,7 +195,13 @@ void Soldier::OnStart()
 		m_animationClips[i].Load(ANIMATION_PATHS[i]);
 		m_animationClips[i].SetLoopFlag(i != enAnimationClip_Shoot && i != enAnimationClip_Death);
 	}
-	InitBase(MODEL_PATH, MAX_HP, CAPSULE_RADIUS, CAPSULE_HEIGHT, m_animationClips, enAnimationClip_Num);
+	const TypeParam& param = GetTypeParam(m_type);
+	InitBase(MODEL_PATH, param.maxHp, CAPSULE_RADIUS, CAPSULE_HEIGHT, m_animationClips, enAnimationClip_Num);
+	m_modelScale = param.modelScale;
+	m_grenadeTimer = CAPTAIN_GRENADE_FIRST_DELAY;
+	if (m_type == enType_Shield) {
+		InitShield();
+	}
 	m_player = FindGO<Player>(ObjectName::PLAYER);
 	m_rotation.SetRotationDegY(m_yaw);
 	m_deathAnimationTime = DEATH_ANIMATION_TIME;
@@ -153,6 +215,10 @@ void Soldier::OnStart()
 void Soldier::UpdateAlive()
 {
 	float deltaTime = g_gameTime->GetFrameDeltaTime();
+	if (m_isShieldHit) {
+		m_isShieldHit = false;
+		OnDamage();
+	}
 	UpdateStuck(deltaTime);
 	m_moveSpeed.x = 0.0f;
 	m_moveSpeed.z = 0.0f;
@@ -171,9 +237,10 @@ void Soldier::UpdateAlive()
 
 	UpdateAvoid(deltaTime);
 	m_lastMoveIntent = sqrtf(m_moveSpeed.x * m_moveSpeed.x + m_moveSpeed.z * m_moveSpeed.z);
-	m_rotation.SetRotationDegY(m_yaw);
+	UpdateLean(deltaTime);
 	UpdateAnimation();
 	UpdateMark(deltaTime);
+	UpdateShield();
 }
 
 void Soldier::UpdateAnimation()
@@ -378,9 +445,18 @@ void Soldier::UpdateAttack(float deltaTime)
 		}
 	}
 
+	if (m_type == enType_Captain) {
+		UpdateCaptainAttack(deltaTime, isTracking);
+		return;
+	}
+	UpdateAttackStrafe(deltaTime, isTracking);
+}
+
+void Soldier::UpdateAttackStrafe(float deltaTime, bool isTracking)
+{
 	m_attackTimer -= deltaTime;
 	if (m_isAttackMoving) {
-		bool isArrived = MoveTo(m_attackMoveTarget, ATTACK_MOVE_SPEED);
+		bool isArrived = MoveTo(m_attackMoveTarget, GetTypeParam(m_type).attackMoveSpeed);
 		if (!isArrived) {
 			TurnTo(m_attackMoveTarget, deltaTime);
 		}
@@ -400,7 +476,7 @@ void Soldier::UpdateAttack(float deltaTime)
 		float targetYaw = MathUtil::YawFromDirection(m_lastKnownPosition - m_position);
 		if (m_shotTimer <= 0.0f && fabsf(AngleDiff(m_yaw, targetYaw)) <= SHOT_FACING_ANGLE) {
 			Shoot();
-			m_shotTimer = SHOT_INTERVAL;
+			m_shotTimer = GetTypeParam(m_type).shotInterval;
 		}
 	}
 	if (m_attackTimer <= 0.0f && !m_isShooting) {
@@ -424,8 +500,9 @@ bool Soldier::ChooseAttackMove()
 	}
 	toPlayer.Normalize();
 	Vector3 side = { toPlayer.z, 0.0f, -toPlayer.x };
-	float radial = MathUtil::Clamp(distance - ATTACK_PREFERRED_DISTANCE, -ATTACK_RADIAL_LIMIT, ATTACK_RADIAL_LIMIT);
-	float strafe = ATTACK_STRAFE_MIN + Random01() * ATTACK_STRAFE_RANGE;
+	const TypeParam& param = GetTypeParam(m_type);
+	float radial = MathUtil::Clamp(distance - param.preferredDistance, -ATTACK_RADIAL_LIMIT, ATTACK_RADIAL_LIMIT);
+	float strafe = param.strafeMin + Random01() * param.strafeRange;
 	for (int i = 0; i < 2; i++) {
 		float sign = i == 0 ? m_strafeSide : -m_strafeSide;
 		Vector3 candidate = m_position + side * (strafe * sign) + toPlayer * radial;
@@ -482,6 +559,11 @@ void Soldier::ChangeState(EnState state)
 		m_shotTimer = FIRST_SHOT_DELAY;
 		m_isAttackMoving = false;
 		m_attackTimer = ATTACK_FIRST_HOLD_TIME;
+		m_coverPhase = enCoverPhase_None;
+		m_coverSearchTimer = 0.0f;
+	}
+	else {
+		m_coverPhase = enCoverPhase_None;
 	}
 	if (state != enState_Patrol) {
 		m_markTimer = MARK_POP_TIME;
@@ -675,6 +757,22 @@ void Soldier::OnDamage()
 void Soldier::OnDead()
 {
 	m_isMarkVisible = false;
+	m_coverPhase = enCoverPhase_None;
+	if (m_type == enType_Shield) {
+		float yawRad = Math::DegToRad(m_yaw);
+		Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
+		Vector3 position = m_position + forward * SHIELD_DROP_FORWARD;
+		position.y += SHIELD_DROP_HEIGHT;
+		Quaternion flat;
+		flat.SetRotationDegX(90.0f);
+		Quaternion yaw;
+		yaw.SetRotationDegY(m_yaw);
+		Quaternion rotation;
+		rotation.Multiply(flat, yaw);
+		m_shield.SetPosition(position);
+		m_shield.SetRotation(rotation);
+		m_shield.Update();
+	}
 	m_isShooting = false;
 	m_model.SetAnimationSpeed(1.0f);
 	m_model.PlayAnimation(enAnimationClip_Death, DEATH_BLEND_TIME);
@@ -711,16 +809,293 @@ void Soldier::UpdateMark(float deltaTime)
 		Math::Lerp(blend, MARK_ALERT_COLOR.z, MARK_ATTACK_COLOR.z),
 		1.0f,
 	};
-	m_mark.SetColor(m_state == enState_Attack ? MARK_ATTACK_COLOR : alertColor);
+	float alpha = 1.0f - GetSwitchDarkness();
+	Vector4 color = m_state == enState_Attack ? MARK_ATTACK_COLOR : alertColor;
+	color.w *= alpha;
+	Vector4 shadowColor = MARK_SHADOW_COLOR;
+	shadowColor.w *= alpha;
+	m_mark.SetColor(color);
+	m_mark.SetShadowParam(true, 2.0f, shadowColor);
 	m_mark.SetScale(scale);
 	m_mark.SetPosition({ screen.x - MARK_HALF_WIDTH * scale, screen.y + 20.0f * scale, 0.0f });
 	m_isMarkVisible = true;
 }
 
+void Soldier::UpdatePaused()
+{
+	UpdateMark(0.0f);
+}
+
 void Soldier::Render(RenderContext& rc)
 {
 	EnemyBase::Render(rc);
+	if (m_type == enType_Shield) {
+		m_shield.Draw(rc);
+	}
 	if (m_isMarkVisible && !IsDead()) {
 		m_mark.Draw(rc);
 	}
+}
+
+bool Soldier::CanTakeDamage(const Vector3& direction) const
+{
+	if (m_type != enType_Shield) {
+		return true;
+	}
+	Vector3 incoming = direction * -1.0f;
+	incoming.y = 0.0f;
+	if (incoming.LengthSq() < 0.0001f) {
+		return true;
+	}
+	incoming.Normalize();
+	Vector3 forward = GetForward();
+	forward.y = 0.0f;
+	forward.Normalize();
+	if (incoming.Dot(forward) < cosf(Math::DegToRad(SHIELD_BLOCK_ANGLE))) {
+		return true;
+	}
+	m_isShieldHit = true;
+	return false;
+}
+
+void Soldier::InitShield()
+{
+	m_shield.Init(SHIELD_MODEL_PATH);
+	UpdateShield();
+}
+
+void Soldier::UpdateShield()
+{
+	if (m_type != enType_Shield || IsDead()) {
+		return;
+	}
+	float yawRad = Math::DegToRad(m_yaw);
+	Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
+	Vector3 right = { cosf(yawRad), 0.0f, -sinf(yawRad) };
+	Vector3 position = m_position + forward * SHIELD_FORWARD + right * SHIELD_SIDE;
+	position.y += SHIELD_HEIGHT;
+	Quaternion rotation;
+	rotation.SetRotationDegY(m_yaw);
+	m_shield.SetPosition(position);
+	m_shield.SetRotation(rotation);
+	m_shield.Update();
+}
+
+void Soldier::UpdateLean(float deltaTime)
+{
+	bool isLeaning = m_coverPhase == enCoverPhase_LeanOut || m_coverPhase == enCoverPhase_LeanShoot;
+	m_lean = MathUtil::Damp(m_lean, isLeaning ? 1.0f : 0.0f, LEAN_BLEND_SPEED, deltaTime);
+	m_rotation.SetRotationDegY(m_yaw);
+	if (m_lean < 0.001f) {
+		return;
+	}
+	float yawRad = Math::DegToRad(m_yaw);
+	Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
+	Quaternion roll;
+	roll.SetRotation(forward, Math::DegToRad(-LEAN_ANGLE * m_leanSide * m_lean));
+	m_rotation.Multiply(roll);
+}
+
+bool Soldier::StepTo(const Vector3& target, float speed)
+{
+	Vector3 toTarget = target - m_position;
+	toTarget.y = 0.0f;
+	float distance = toTarget.Length();
+	if (distance <= STEP_ARRIVE_DISTANCE) {
+		return true;
+	}
+	float deltaTime = g_gameTime->GetFrameDeltaTime();
+	if (deltaTime > 0.0f && speed * deltaTime > distance) {
+		speed = distance / deltaTime;
+	}
+	toTarget.Normalize();
+	m_moveSpeed.x = toTarget.x * speed;
+	m_moveSpeed.z = toTarget.z * speed;
+	return false;
+}
+
+bool Soldier::FindFloor(const Vector3& position, Vector3& floorPosition) const
+{
+	Vector3 rayTop = position;
+	rayTop.y = m_position.y + ATTACK_FLOOR_RAY_UP;
+	Vector3 rayBottom = position;
+	rayBottom.y = m_position.y - ATTACK_FLOOR_RAY_DOWN;
+	if (!PhysicsWorld::GetInstance()->RayTest(rayTop, rayBottom, floorPosition)) {
+		return false;
+	}
+	return fabsf(floorPosition.y - m_position.y) <= ATTACK_FLOOR_HEIGHT_LIMIT;
+}
+
+bool Soldier::FindCover()
+{
+	Vector3 target = m_lastKnownPosition;
+	target.y += PLAYER_AIM_HEIGHT;
+	float bestDistance = FLT_MAX;
+	bool isFound = false;
+	for (float radius : COVER_RADII) {
+		for (int i = 0; i < COVER_DIRECTION_NUM; i++) {
+			float angle = Math::PI2 * i / COVER_DIRECTION_NUM;
+			Vector3 candidate = m_position + Vector3(cosf(angle), 0.0f, sinf(angle)) * radius;
+			Vector3 floor;
+			if (!IsReachable(candidate, floor)) {
+				continue;
+			}
+			Vector3 toPlayer = m_lastKnownPosition - floor;
+			toPlayer.y = 0.0f;
+			if (toPlayer.Length() < COVER_MIN_PLAYER_DISTANCE) {
+				continue;
+			}
+			toPlayer.Normalize();
+			Vector3 eye = floor;
+			eye.y += EYE_HEIGHT;
+			Vector3 toTarget = target - eye;
+			toTarget.Normalize();
+			Vector3 sightEnd = target - toTarget * SIGHT_RAY_MARGIN;
+			if (!IsSightBlocked(eye + toTarget * CAPSULE_RADIUS, sightEnd)) {
+				continue;
+			}
+			Vector3 side = { toPlayer.z, 0.0f, -toPlayer.x };
+			for (float sign = -1.0f; sign <= 1.0f; sign += 2.0f) {
+				Vector3 peekFloor;
+				if (!FindFloor(floor + side * (LEAN_STEP * sign), peekFloor)) {
+					continue;
+				}
+				Vector3 stepStart = floor;
+				stepStart.y += ATTACK_PATH_HEIGHT;
+				Vector3 stepEnd = peekFloor;
+				stepEnd.y += ATTACK_PATH_HEIGHT;
+				if (IsSightBlocked(stepStart, stepEnd + side * (CAPSULE_RADIUS * sign))) {
+					continue;
+				}
+				Vector3 peekEye = peekFloor;
+				peekEye.y += EYE_HEIGHT;
+				Vector3 peekToTarget = target - peekEye;
+				peekToTarget.Normalize();
+				if (IsSightBlocked(peekEye + peekToTarget * CAPSULE_RADIUS, target - peekToTarget * SIGHT_RAY_MARGIN)) {
+					continue;
+				}
+				float distance = (floor - m_position).Length();
+				if (distance < bestDistance) {
+					bestDistance = distance;
+					m_coverPosition = floor;
+					m_peekPosition = peekFloor;
+					m_leanSide = sign;
+					isFound = true;
+				}
+			}
+		}
+	}
+	return isFound;
+}
+
+void Soldier::UpdateCaptainAttack(float deltaTime, bool isTracking)
+{
+	UpdateCaptainGrenade(deltaTime);
+	m_coverSearchTimer -= deltaTime;
+	switch (m_coverPhase) {
+	case enCoverPhase_None:
+		if (m_coverSearchTimer <= 0.0f && !m_isShooting) {
+			m_coverSearchTimer = COVER_SEARCH_INTERVAL;
+			if (FindCover()) {
+				m_coverPhase = enCoverPhase_Move;
+				m_coverTimer = COVER_MOVE_TIMEOUT;
+				m_isAttackMoving = false;
+				break;
+			}
+		}
+		UpdateAttackStrafe(deltaTime, isTracking);
+		break;
+	case enCoverPhase_Move:
+		m_coverTimer -= deltaTime;
+		if (MoveTo(m_coverPosition, GetTypeParam(m_type).attackMoveSpeed) || m_coverTimer <= 0.0f) {
+			m_coverPhase = enCoverPhase_Hide;
+			m_coverTimer = COVER_HIDE_TIME_MIN + Random01() * COVER_HIDE_TIME_RANGE;
+		}
+		else {
+			TurnTo(m_coverPosition, deltaTime);
+		}
+		break;
+	case enCoverPhase_Hide:
+		TurnTo(m_lastKnownPosition, deltaTime);
+		if (CanSeePlayer()) {
+			m_coverPhase = enCoverPhase_None;
+			m_coverSearchTimer = COVER_RETRY_DELAY;
+			m_attackTimer = 0.0f;
+			break;
+		}
+		m_coverTimer -= deltaTime;
+		if (m_coverTimer <= 0.0f) {
+			m_coverPhase = enCoverPhase_LeanOut;
+		}
+		break;
+	case enCoverPhase_LeanOut:
+		TurnTo(m_lastKnownPosition, deltaTime);
+		if (StepTo(m_peekPosition, LEAN_SPEED)) {
+			m_coverPhase = enCoverPhase_LeanShoot;
+			m_leanShots = LEAN_SHOTS_MIN + rand() % LEAN_SHOTS_RANGE;
+			m_shotTimer = LEAN_FIRST_SHOT_DELAY;
+			m_coverTimer = LEAN_SHOOT_TIMEOUT;
+		}
+		break;
+	case enCoverPhase_LeanShoot: {
+		TurnTo(m_lastKnownPosition, deltaTime);
+		m_coverTimer -= deltaTime;
+		m_shotTimer -= deltaTime;
+		float targetYaw = MathUtil::YawFromDirection(m_lastKnownPosition - m_position);
+		if (m_shotTimer <= 0.0f && fabsf(AngleDiff(m_yaw, targetYaw)) <= SHOT_FACING_ANGLE && CanSeePlayer()) {
+			Shoot();
+			m_leanShots--;
+			m_shotTimer = LEAN_SHOT_INTERVAL;
+		}
+		if (m_leanShots <= 0 || m_coverTimer <= 0.0f) {
+			m_coverPhase = enCoverPhase_LeanBack;
+		}
+		break;
+	}
+	case enCoverPhase_LeanBack:
+		TurnTo(m_lastKnownPosition, deltaTime);
+		if (StepTo(m_coverPosition, LEAN_SPEED)) {
+			m_coverPhase = enCoverPhase_Hide;
+			m_coverTimer = COVER_HIDE_TIME_MIN + Random01() * COVER_HIDE_TIME_RANGE;
+		}
+		break;
+	}
+}
+
+void Soldier::UpdateCaptainGrenade(float deltaTime)
+{
+	m_grenadeTimer -= deltaTime;
+	if (m_grenadeTimer > 0.0f || m_isShooting) {
+		return;
+	}
+	if (m_coverPhase == enCoverPhase_LeanOut || m_coverPhase == enCoverPhase_LeanShoot) {
+		return;
+	}
+	Vector3 toTarget = m_lastKnownPosition - m_position;
+	toTarget.y = 0.0f;
+	float distance = toTarget.Length();
+	if (distance < CAPTAIN_GRENADE_MIN_DISTANCE || distance > CAPTAIN_GRENADE_MAX_DISTANCE) {
+		return;
+	}
+	ThrowGrenade(m_lastKnownPosition);
+	m_grenadeTimer = CAPTAIN_GRENADE_INTERVAL;
+}
+
+void Soldier::ThrowGrenade(const Vector3& target)
+{
+	float yawRad = Math::DegToRad(m_yaw);
+	Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
+	Vector3 start = m_position + forward * GRENADE_HAND_FORWARD;
+	start.y += GRENADE_HAND_HEIGHT;
+	Vector3 landing = target;
+	landing.x += RandomRange(GRENADE_TARGET_SPREAD);
+	landing.z += RandomRange(GRENADE_TARGET_SPREAD);
+	Vector3 toLanding = landing - start;
+	float horizontal = sqrtf(toLanding.x * toLanding.x + toLanding.z * toLanding.z);
+	float flightTime = MathUtil::Clamp(horizontal / GRENADE_FLIGHT_SPEED, GRENADE_FLIGHT_MIN, GRENADE_FLIGHT_MAX);
+	Vector3 velocity = toLanding / flightTime;
+	velocity.y += 0.5f * GRENADE_GRAVITY * flightTime;
+	Grenade* grenade = NewGO<Grenade>(0, ObjectName::GRENADE);
+	grenade->Init(start, velocity, CAPTAIN_GRENADE_DAMAGE);
+	SoundList::PlayAt(SoundId::EnemyAlert, ALERT_VOLUME, m_position, ALERT_SOUND_RANGE);
 }
