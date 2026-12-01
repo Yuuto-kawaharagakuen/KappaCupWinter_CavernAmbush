@@ -1,4 +1,4 @@
-global G_DRAPE_PROPS = #("Prop_Rug", "Prop_Blanket")
+﻿global G_DRAPE_PROPS = #("Prop_Rug", "Prop_Blanket")
 
 fn buildDrapeMesh drapes nm floorFn gScale texDir fxFile =
 (

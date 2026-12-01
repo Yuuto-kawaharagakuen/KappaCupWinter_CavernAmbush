@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $texDir = Join-Path $root 'MaxData\textures\props'
 $phDir = Join-Path $env:USERPROFILE 'Downloads\PolyHaven'
