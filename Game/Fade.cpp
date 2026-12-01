@@ -8,7 +8,7 @@ namespace
 	const float SCREEN_WIDTH = 1920.0f;
 	const float SCREEN_HEIGHT = 1080.0f;
 	const int FADE_PRIORITY = 10;
-	const Vector3 CAPTION_POSITION = { 420.0f, -410.0f, 0.0f };
+	const Vector3 CAPTION_POSITION = { 680.0f, -455.0f, 0.0f };
 	const float CAPTION_SCALE = 0.8f;
 	const Vector4 CAPTION_COLOR = { 0.95f, 0.82f, 0.55f, 1.0f };
 	const float CAPTION_PULSE_SPEED = 3.0f;

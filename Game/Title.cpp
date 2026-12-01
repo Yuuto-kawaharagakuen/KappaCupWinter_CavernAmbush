@@ -7,6 +7,7 @@
 #include "SoundList.h"
 #include "MathUtil.h"
 #include "ObjectNames.h"
+#include "CaptureScene.h"
 
 namespace
 {
@@ -82,11 +83,20 @@ Title::Title()
 
 Title::~Title()
 {
-	DeleteGO(m_stage);
+	if (m_stage != nullptr) {
+		DeleteGO(m_stage);
+	}
 }
 
 bool Title::Start()
 {
+	if (CaptureScene::IsRequested() && FindGO<CaptureScene>("capture") == nullptr) {
+		NewGO<CaptureScene>(0, "capture");
+		if (CaptureScene::GetSubject() != L"title") {
+			DeleteGO(this);
+			return true;
+		}
+	}
 	m_fade = Fade::Get();
 
 	m_stage = NewGO<Stage>(0, ObjectName::STAGE);
@@ -134,6 +144,7 @@ void Title::InitCameraPath()
 		}
 		m_cameraPath.push_back(point);
 	}
+	std::reverse(m_cameraPath.begin(), m_cameraPath.end());
 	if (m_cameraPath.empty()) {
 		Vector3 start = m_stage->GetPlayerStartPosition();
 		start.y += CAMERA_HEIGHT;

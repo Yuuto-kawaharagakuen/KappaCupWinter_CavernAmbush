@@ -26,6 +26,7 @@ namespace
 	const float TUNNEL_FADE_TIME = 0.9f;
 	const float TUNNEL_FADE_IN_TIME = 1.0f;
 	const Vector3 TUNNEL_FADE_COLOR = { 0.11f, 0.08f, 0.045f };
+	const wchar_t* const TRANSITION_CAPTION = L"移動中...";
 	const float DOOR_FADE_TIME = 1.2f;
 	const float CLEAR_DELAY = 1.2f;
 	const float CLEAR_FADE_TIME = 1.4f;
@@ -272,7 +273,7 @@ void Game::UpdateExit()
 			m_isExitArmed = true;
 		}
 		if (m_isExitArmed && m_player->IsDiving() && IsNear(m_stage->GetExitPosition(), EXIT_RADIUS)) {
-			StartTransition(enTransition_Next, TUNNEL_FADE_TIME, TUNNEL_FADE_COLOR, L"砂の中を進んでいる");
+			StartTransition(enTransition_Next, TUNNEL_FADE_TIME, TUNNEL_FADE_COLOR, TRANSITION_CAPTION);
 			SoundList::Play(SoundId::PlayerDive, 0.7f, 0.8f);
 			return;
 		}
@@ -282,7 +283,7 @@ void Game::UpdateExit()
 			m_isBackArmed = true;
 		}
 		if (m_isBackArmed && m_player->IsDiving() && IsNear(m_stage->GetBackPosition(), EXIT_RADIUS)) {
-			StartTransition(enTransition_Back, TUNNEL_FADE_TIME, TUNNEL_FADE_COLOR, L"来た道を戻っている");
+			StartTransition(enTransition_Back, TUNNEL_FADE_TIME, TUNNEL_FADE_COLOR, TRANSITION_CAPTION);
 			SoundList::Play(SoundId::PlayerDive, 0.7f, 0.8f);
 			return;
 		}
@@ -297,7 +298,7 @@ void Game::UpdateBossDoor()
 	int stage1Remaining = m_flow->GetRemainingSoldiers(0);
 	int stage2Remaining = m_flow->GetRemainingSoldiers(1);
 	if (m_flow->HasKey() && stage1Remaining == 0 && stage2Remaining == 0) {
-		StartTransition(enTransition_Next, DOOR_FADE_TIME, Vector3::Zero, L"扉の奥へ進んでいる");
+		StartTransition(enTransition_Next, DOOR_FADE_TIME, Vector3::Zero, TRANSITION_CAPTION);
 		SoundList::Play(SoundId::PlayerGunRaise, 1.0f, 0.6f);
 		return;
 	}
