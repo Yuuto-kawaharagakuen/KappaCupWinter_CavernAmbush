@@ -1,8 +1,10 @@
-﻿global g_texDir, g_fxFile
+﻿filein ((getFilenamePath (getThisScriptFilename())) + "DrapeCommon.ms")
+global g_texDir, g_fxFile
 global G_GRID_MIN, G_GRID_MAX, G_GRID_STEP, G_SCALE, G_MAX_HEIGHT, G_FALLOFF, G_OUTSIDE_DEPTH, G_NOISE_SEED
 global G_TUNNEL_HALF_WIDTH, G_TUNNEL_HEIGHT, G_CLIFF_NORMAL_Z, G_PLATEAU_HEADROOM
 global G_PLATEAU_SLOPE = 220.0
 global G_PLATEAU_FOOT = 70.0
+global G_WALL_GAP = 62.0
 global g_caveEllipses, g_caveCapsules, g_diveTunnels, g_plateaus
 
 fn segDist p a b =
@@ -330,4 +332,78 @@ fn writeStageMap rep stepRaw =
 fn writeClearance rep label rawPos =
 (
 	format "% % floor:% ceil:% clearance:% caveSDF:%\n" label rawPos (floorHeight rawPos.x rawPos.y) (ceilHeight rawPos.x rawPos.y) ((ceilHeight rawPos.x rawPos.y) - (floorHeight rawPos.x rawPos.y)) (caveSDF rawPos.x rawPos.y) to:rep
+)
+
+fn wallPlacement x y gap =
+(
+	local e = 10.0
+	for i = 1 to 6 do
+	(
+		local d = caveSDF x y
+		local g = [(caveSDF (x + e) y) - (caveSDF (x - e) y), (caveSDF x (y + e)) - (caveSDF x (y - e))]
+		if (length g) < 0.0001 do exit
+		g = normalize g
+		x -= g.x * (d - gap)
+		y -= g.y * (d - gap)
+	)
+	local g = [(caveSDF (x + e) y) - (caveSDF (x - e) y), (caveSDF x (y + e)) - (caveSDF x (y - e))]
+	#(x, y, (atan2 g.y g.x) + 90.0)
+)
+
+fn addPropClusters clusters root =
+(
+	local scaledProps = #("Prop_Crate", "Prop_WoodBarrel", "Prop_Drum", "Prop_DrumRusty", "Prop_JerrycanGreen", "Prop_JerrycanRed")
+	local points = #()
+	local drapes = #()
+	for cluster in clusters do
+	(
+		local center = cluster[1]
+		for item in cluster[2] do
+		(
+			local wx = center.x * G_SCALE + item[2]
+			local wy = center.y * G_SCALE + item[3]
+			local rot = item[4]
+			if classOf rot == String do
+			(
+				local placed = wallPlacement (wx / G_SCALE) (wy / G_SCALE) G_WALL_GAP
+				wx = placed[1] * G_SCALE
+				wy = placed[2] * G_SCALE
+				rot = placed[3]
+			)
+			if (findItem G_DRAPE_PROPS item[1]) > 0 do
+			(
+				append drapes #(item[1], wx, wy, rot)
+				append points [wx / G_SCALE, wy / G_SCALE]
+				continue
+			)
+			local wz = (floorHeight (wx / G_SCALE) (wy / G_SCALE)) * G_SCALE - 2.0 + (if item.count >= 5 then item[5] else 0.0)
+			local p = Point name:item[1] pos:[0, 0, 0] size:60 box:true cross:false
+			if (findItem scaledProps item[1]) > 0 do
+			(
+				local s = random 0.8 1.25
+				p.scale = [s, s, s]
+			)
+			rotate p (angleAxis rot [0, 0, 1])
+			p.pos = [wx, wy, wz]
+			p.parent = root
+			append points [wx / G_SCALE, wy / G_SCALE]
+		)
+	)
+	if drapes.count > 0 do
+	(
+		local drapeObj = buildDrapeMesh drapes ("Drape_" + root.name) floorHeight G_SCALE g_texDir g_fxFile
+		drapeObj.parent = root
+	)
+	points
+)
+
+fn writePropReport rep lightData clusters propPoints =
+(
+	for d in lightData do
+	(
+		local nearest = 1e9
+		for pp in propPoints do nearest = amin nearest (length (pp - d[2]))
+		format "lamp % nearest prop:%\n" d[2] nearest to:rep
+	)
+	for cluster in clusters do format "prop cluster % caveSDF:%\n" cluster[1] (caveSDF cluster[1].x cluster[1].y) to:rep
 )

@@ -43,7 +43,7 @@
 	local matWood = makeStageMat "M_Wood" "T_Wood.png" ""
 
 	local floorObj = buildFloor "Floor_BossRoom" matSand matWall
-	local pillars = #(#([-450, 480], 120), #([-450, -480], 120), #([500, 620], 110), #([500, -620], 110))
+	local pillars = #(#([-450, 480], 120), #([-450, -480], 120), #([500, 620], 110), #([500, -620], 110), #([0, 880], 100), #([0, -880], 100))
 	local mounds = #(#([-750, 0], 110, 150), #([100, 300], 90, 130), #([100, -300], 90, 130), #([850, 0], 100, 140))
 	local shellObj = buildShell "Wall_BossRoom" matWall matCeil pillars 12 mounds
 	local doorObj = makeDoor "Gate_BossRoom" doorRaw 500 matWood
@@ -64,6 +64,17 @@
 	)
 	addStageLights lightData root
 
+	local propClusters = #(
+		#([-1000, 350], #(#("Prop_SandbagStraight", 0, 0, 0), #("Prop_SandbagStraight", 0, 0, 0, 48))),
+		#([-1000, -350], #(#("Prop_SandbagStraight", 0, 0, 0), #("Prop_SandbagStraight", 0, 0, 0, 48))),
+		#([-250, 650], #(#("Prop_MilitaryCrate", 0, 0, 80), #("Prop_MilitaryCrate", 3, 2, 85, 46))),
+		#([-250, -650], #(#("Prop_MilitaryCrate", 0, 0, 100), #("Prop_MilitaryCrate", 3, 2, 95, 46))),
+		#([800, 500], #(#("Prop_Crate", 0, 0, 20), #("Prop_Drum", 110, -20, 0))),
+		#([800, -500], #(#("Prop_AmmoCrate", 0, 0, 30), #("Prop_Crate", 100, 40, -15))),
+		#([-1050, -170], #(#("Prop_HandTruck", 0, 0, 120), #("Prop_AmmoBox", 70, 30, 20)))
+	)
+	local propPoints = addPropClusters propClusters root
+
 	local rep = createFile (projDir + "MaxData\\bossroom_report.txt")
 	writeStageMap rep 100.0
 	writeClearance rep "start" playerStartRaw
@@ -71,6 +82,7 @@
 	writeClearance rep "center" [0, 0]
 	writeClearance rep "edge" [900, 600]
 	for d in lightData do writeClearance rep d[1] d[2]
+	writePropReport rep lightData propClusters propPoints
 	format "Floor faces: % Wall faces: %\n" (polyop.getNumFaces floorObj) (polyop.getNumFaces shellObj) to:rep
 	saveMaxFile outFile quiet:true
 	format "Saved: %\n" outFile to:rep

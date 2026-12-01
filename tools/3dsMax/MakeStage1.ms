@@ -5,7 +5,10 @@
 	units.MetricType = #Centimeters
 	seed 20261027
 
+	global G_DRAPE_PROPS
+	global buildDrapeMesh
 	local scriptDir = getFilenamePath (getThisScriptFilename())
+	filein (scriptDir + "DrapeCommon.ms")
 	local projDir = pathConfig.normalizePath (scriptDir + "..\\..\\")
 	global g_texDir = projDir + "MaxData\\textures\\"
 	local outFile = projDir + "MaxData\\Stage1.max"
@@ -33,6 +36,21 @@
 	)
 	global G_TUNNEL_HALF_WIDTH = 95.0
 	global G_TUNNEL_HEIGHT = 135.0
+	global G_GATE_WIDTH = 260.0
+	global G_GATE_HEIGHT = 340.0
+	global G_GATE_RECESS = 10.0
+	global g_gateAlcove = #(3250.0, 3480.0, 0.0, 185.0)
+	global G_ALCOVE_CEIL = 413.5
+	global G_ALCOVE_CEIL_EDGE = 360.0
+	global G_ALCOVE_SIDE_NOISE = 14.0
+	global G_ALCOVE_FLOOR_BLEND = 80.0
+	global G_PORTAL_FACE_X = 3400.0
+	global G_PORTAL_FACE_HALF = 650.0
+	global G_PORTAL_FACE_STEEP = 3.0
+	global G_SHELL_THICKNESS = 40.0
+	global G_HEADWALL_MARGIN = 110.0
+	global G_HEADWALL_BACK = 75.0
+	global G_HEADWALL_EMBED = 70.0
 	global g_diveTunnels = #(
 		#([-3380, -900], [-2600, -1100], [-1650, -480]),
 		#([-1750, 380], [-1450, 950], [-950, 950]),
@@ -41,7 +59,7 @@
 		#([3150, 420], [3750, 420]),
 		#([3750, 420], [3950, 800], [4150, 950]),
 		#([3750, 420], [4000, 80]),
-		#([3750, 420], [4150, 420], [4500, 480])
+		#([3750, 420], [4150, 420], [4500, 480], [4700, 480])
 	)
 	global g_stageExit = [4500, 480]
 	global G_PROP_SCALE_MIN = 0.8
@@ -88,9 +106,41 @@
 		d
 	)
 
+	fn alcoveSDF x y =
+	(
+		local a = g_gateAlcove
+		local hw = a[4] + (noise3 [x / 90.0, 4.4, 8.2]) * G_ALCOVE_SIDE_NOISE
+		amin (hw - (abs (y - a[3]))) (amin (x - a[1]) (a[2] - x))
+	)
+
+	fn alcoveCeil y =
+	(
+		local a = g_gateAlcove
+		local r = amin 1.0 ((abs (y - a[3])) / a[4])
+		G_ALCOVE_CEIL_EDGE + (G_ALCOVE_CEIL - G_ALCOVE_CEIL_EDGE) * (1.0 - r * r)
+	)
+
+	fn portalFaceX y =
+	(
+		local a = g_gateAlcove
+		local s = 0.35 + 0.65 * (amax 0.0 (amin 1.0 (((abs (y - a[3])) - a[4]) / 250.0)))
+		G_PORTAL_FACE_X + (noise3 [y / 160.0, 2.7, 6.1]) * 60.0 * s + (noise3 [y / 55.0, 7.3, 1.4]) * 15.0
+	)
+
+	fn portalFaceCap x y =
+	(
+		local dy = abs (y - g_gateAlcove[3])
+		local w = amax 0.0 (amin 1.0 ((G_PORTAL_FACE_HALF - dy) / 150.0))
+		local cap = ((portalFaceX y) - x) * G_PORTAL_FACE_STEEP + (noise3 [x / 70.0, y / 70.0, 5.9]) * 25.0
+		amax G_OUTSIDE_DEPTH (cap + (1.0 - w) * 2000.0)
+	)
+
 	fn floorHeight x y =
 	(
-		(noise3 [x / 600.0, y / 600.0, 9.1]) * 25.0 + (noise3 [x / 150.0, y / 150.0, 4.2]) * 6.0
+		local h = (noise3 [x / 600.0, y / 600.0, 9.1]) * 25.0 + (noise3 [x / 150.0, y / 150.0, 4.2]) * 6.0
+		local a = alcoveSDF x y
+		if a > -G_ALCOVE_FLOOR_BLEND do h *= 1.0 - (amin 1.0 ((a + G_ALCOVE_FLOOR_BLEND) / G_ALCOVE_FLOOR_BLEND))
+		h
 	)
 
 	fn caveCeilHeight x y =
@@ -113,8 +163,10 @@
 	fn ceilHeight x y =
 	(
 		local h = caveCeilHeight x y
+		h = amin h (portalFaceCap x y)
 		local t = tunnelSDF x y
 		if t > 0 do h = amax h ((floorHeight x y) + G_TUNNEL_HEIGHT)
+		if (alcoveSDF x y) > 0 do h = amax h (alcoveCeil y)
 		h
 	)
 
@@ -194,16 +246,13 @@
 	local matSand = makeMat "M_CaveSand" "Ground079S_2K-JPG_Color.jpg" "Ground079S_2K-JPG_NormalDX.jpg"
 	local matWall = makeMat "M_CaveWall" "Rock061_2K-JPG_Color.jpg" "Rock061_2K-JPG_NormalDX.jpg"
 	local matCeil = makeMat "M_CaveCeiling" "Rock060_2K-JPG_Color.jpg" "Rock060_2K-JPG_NormalDX.jpg"
-	local matWood = DirectX_9_Shader name:"M_Wood"
-	matWood.effectFile = g_fxFile
-	matWood.g_albedo = openBitmap (g_texDir + "T_Wood.png")
 
 	local floorObj = makeGrid "Floor_Stage1"
 	local floorDist = #()
 	for i = 1 to (polyop.getNumVerts floorObj) do
 	(
 		local v = polyop.getVert floorObj i
-		append floorDist (amax (caveSDF v.x v.y) (tunnelSDF v.x v.y))
+		append floorDist (amax (amax (caveSDF v.x v.y) (tunnelSDF v.x v.y)) (alcoveSDF v.x v.y))
 		polyop.setVert floorObj i [v.x, v.y, floorHeight v.x v.y]
 	)
 	local floorDel = #{}
@@ -327,10 +376,61 @@
 
 	local gateX = 2400.0
 	while (caveSDF (gateX + 20.0) 0.0) > 80.0 do gateX += 20.0
-	local gateObj = Box name:"Gate_Stage1" length:350 width:112 height:315 pos:[(gateX + 40.0) * G_SCALE, 0, -20]
-	addModifier gateObj (Uvwmap maptype:4 length:200 width:200 height:200)
-	bakeAtOrigin gateObj
-	gateObj.material = matWood
+	mergeMAXFile (projDir + "MaxData\\IronDoor.max") #("Prop_IronDoor") #select #noRedraw
+	local gateObj = selection[1]
+	clearSelection()
+	gateObj.name = "Gate_Stage1"
+	convertToPoly gateObj
+	local gateHalfRaw = G_GATE_WIDTH * 0.5 / G_SCALE
+	local gateWallX = g_gateAlcove[2]
+	local alcoveEndW = g_gateAlcove[2] * G_SCALE
+	local alcoveCY = g_gateAlcove[3] * G_SCALE
+	local alcoveHalfW = g_gateAlcove[4] * G_SCALE
+	local alcoveCeilW = G_ALCOVE_CEIL * G_SCALE
+	local headFront = alcoveEndW - G_SHELL_THICKNESS * G_SCALE - G_HEADWALL_MARGIN
+	local headBack = alcoveEndW + G_HEADWALL_BACK
+	local doorBottom = -6.0
+	local doorTop = doorBottom + G_GATE_HEIGHT
+	local gateScale = G_GATE_HEIGHT / 296.475
+	local gateScaleW = G_GATE_WIDTH / 201.212
+	local gateBase = [headFront + G_GATE_RECESS + 29.633 * gateScale, alcoveCY, doorBottom]
+	for v = 1 to (polyop.getNumVerts gateObj) do
+	(
+		local p = polyop.getVert gateObj v
+		polyop.setVert gateObj v ([p.y * gateScale, -p.x * gateScaleW, p.z * gateScale] + gateBase)
+	)
+	gateObj.pivot = [0, 0, 0]
+	resetXForm gateObj
+	convertToPoly gateObj
+
+	fn makeGateBlock x0 x1 y0 y1 z0 z1 matId uvSize =
+	(
+		local b = Box width:(x1 - x0) length:(y1 - y0) height:(z1 - z0) pos:[(x0 + x1) * 0.5, (y0 + y1) * 0.5, z0]
+		addModifier b (Uvwmap maptype:4 length:uvSize width:uvSize height:uvSize)
+		convertToPoly b
+		resetXForm b
+		convertToPoly b
+		polyop.setFaceMatID b #all matId
+		b
+	)
+	local wallTop = alcoveCeilW + G_HEADWALL_EMBED
+	local wallSide = alcoveHalfW + G_HEADWALL_EMBED
+	local doorHalf = G_GATE_WIDTH * 0.5
+	local gateParts = #(
+		makeGateBlock headFront headBack (alcoveCY + doorHalf) (alcoveCY + wallSide) -20.0 wallTop 2 350.0,
+		makeGateBlock headFront headBack (alcoveCY - wallSide) (alcoveCY - doorHalf) -20.0 wallTop 2 350.0,
+		makeGateBlock headFront headBack (alcoveCY - doorHalf) (alcoveCY + doorHalf) doorTop wallTop 2 350.0,
+		makeGateBlock (headFront - 28.0) (headFront + 2.0) (alcoveCY - doorHalf - 25.0) (alcoveCY + doorHalf + 25.0) (doorTop + 2.0) (doorTop + 32.0) 3 120.0
+	)
+	for p in gateParts do polyop.attach gateObj p
+	local matGateWood = DirectX_9_Shader name:"M_GateBeam"
+	matGateWood.effectFile = g_fxFile
+	matGateWood.g_albedo = openBitmap (g_texDir + "T_Wood.png")
+	local matGate = Multimaterial name:"M_Gate_Stage1" numsubs:3
+	matGate[1] = gateObj.material
+	matGate[2] = matWall
+	matGate[3] = matGateWood
+	gateObj.material = matGate
 
 	local playerStart = Point name:"PlayerStart" pos:[g_playerStart.x * G_SCALE, g_playerStart.y * G_SCALE, 60] size:120 box:true cross:false
 
@@ -349,7 +449,8 @@
 		#("Light_Lamp", [1300, 150], 200),
 		#("Light_Lamp", [1900, -250], 200),
 		#("Light_Lamp", [2680, -150], 200),
-		#("Light_Lamp", [2950, 250], 200)
+		#("Light_Lamp", [2920, 220], 200),
+		#("Light_Lamp", [3285, 30], 330)
 	)
 	local lightReport = #()
 	for d in lightData do
@@ -362,27 +463,48 @@
 	)
 
 	local propClusters = #(
-		#([-3100, 250], #(#("Prop_Crate", 0, 0, 20), #("Prop_WoodBarrel", -100, 110, 0))),
-		#([-2780, -650], #(#("Prop_Drum", 0, 0, 0), #("Prop_DrumRusty", 65, 20, 40))),
+		#([-2800, 150], #(#("Prop_Cloth", -20, 175, "wall"), #("Prop_Rug", 10, 45, 4), #("Prop_Bedroll", -110, 95, 80, 2), #("Prop_Bedroll", 95, 110, 104, 2), #("Prop_Blanket", -80, 15, 15, 2), #("Prop_Blanket", 105, -10, -22, 2), #("Prop_Basket", -205, 65, 30), #("Prop_Bucket", 200, 55, 0), #("Prop_RifleLean", -170, 150, "wall"), #("Prop_Saber", 40, 30, 70, 6))),
+		#([-650, 50], #(#("Prop_Crate", 0, 0, 25), #("Prop_WoodBarrel", 125, 55, 0))),
+		#([-200, 600], #(#("Prop_FirePit", 0, 0, 0), #("Campfire", 0, 0, 0), #("Prop_EnamelPot", 85, 45, 30), #("Prop_BrassPot", -95, -95, 20), #("Prop_Branches", 220, 20, 95), #("Prop_Bucket", -15, -235, 0))),
+		#([-200, 600], #(#("Prop_Rug", -195, 35, 88), #("Prop_Bedroll", -255, 85, 96, 2), #("Prop_Rug", 125, 150, -40), #("Prop_Blanket", -130, -150, 31), #("Prop_Stool", -35, 175, 22), #("Prop_Stool", 55, -160, -14), #("Prop_Stool", 150, -95, 47), #("Prop_Rifle", -170, 30, 75, 6), #("Prop_RifleLean", 150, -50, 180))),
+		#([-100, 960], #(#("Prop_Shelf", -65, 35, "wall"), #("Prop_Shelf", 75, 25, "wall"), #("Prop_Table", 10, -95, 4), #("Prop_BrassPot", 25, -92, 30, 53), #("Prop_Saber", -18, -100, 100, 53), #("Prop_CeramicPot", -170, -25, 0), #("Prop_CeramicPot", -210, -80, 0), #("Prop_Basket", 165, -70, 25), #("Prop_WoodBarrel", 195, 35, 0))),
+		#([-450, -640], #(#("Prop_MilitaryCrate", -40, -130, 178), #("Prop_MilitaryCrate", -34, -126, 171, 46), #("Prop_MilitaryCrate", 75, -118, 187), #("Prop_RifleLean", -70, -82, 180), #("Prop_RifleLean", -15, -84, 172), #("Prop_SaberLean", 40, -78, 190), #("Prop_Rifle", 78, -115, 95, 46), #("Prop_AmmoBox", -42, -128, 160, 92))),
+		#([1500, -330], #(#("Prop_Crate", -15, -95, 12), #("Prop_RifleLean", -20, -45, 170), #("Prop_Stool", 25, 15, 25), #("Prop_AmmoBox", 70, -60, 15), #("Prop_JerrycanGreen", -80, -45, -20), #("Prop_Bucket", 80, 40, 0))),
+		#([2800, -480], #(#("Prop_MilitaryCrate", 40, -150, 176), #("Prop_MilitaryCrate", 48, -146, 169, 46), #("Prop_Rifle", 46, -148, 160, 93), #("Prop_RifleLean", -150, -15, 180), #("Prop_Crate", -60, -110, 168), #("Prop_Crate", -45, -5, 23), #("Prop_WoodBarrel", -150, -60, 0), #("Prop_WoodBarrel", -100, -165, 0), #("Prop_Basket", 135, -40, 20), #("Prop_CeramicPot", 175, -120, 0))),
+		#([-2900, -600], #(#("Prop_SandbagStraight", 0, 0, 128), #("Prop_SandbagStraight", 4, -3, 126, 48), #("Prop_SandbagStraight", -3, 2, 131, 96), #("Prop_MilitaryCrate", -95, -95, 40), #("Prop_MilitaryCrate", -88, -90, 57, 46), #("Prop_AmmoBox", -92, -96, 20, 92), #("Prop_RifleLean", -95, -62, 180), #("Prop_AmmoCrate", -10, -165, 135), #("Prop_HandTruck", -170, -20, 70), #("Prop_Drum", 95, -70, 0), #("Prop_DrumRusty", 150, -20, 40))),
 		#([-2600, 50], #(#("Prop_Crate", 0, 0, 15), #("Prop_WoodBarrel", 110, -45, 0))),
 		#([-2400, -150], #(#("Prop_SandbagStraight", 10, 340, 90), #("Prop_SandbagStraight", 10, 340, 90, 48), #("Prop_SandbagRound", 30, -110, -90), #("Prop_SandbagRound", 30, -110, -90, 48), #("Prop_SandbagStraight", 0, -580, 90), #("Prop_SandbagStraight", 0, -580, 90, 48))),
 		#([-1650, -150], #(#("Prop_SandbagCorner", 0, 0, 45))),
-		#([-1150, 150], #(#("Prop_Crate", 0, 0, -30))),
 		#([-900, 700], #(#("Prop_SandbagCorner", 0, 0, -135))),
-		#([-650, 50], #(#("Prop_Crate", 0, 0, 25), #("Prop_WoodBarrel", 125, 55, 0))),
 		#([100, -550], #(#("Prop_UAZ", 0, 0, 98), #("Prop_JerrycanGreen", -260, 40, 15), #("Prop_JerrycanRed", -250, -5, -60))),
 		#([100, 50], #(#("Prop_Crate", 0, 0, 10), #("Prop_Crate", 30, 135, -25))),
 		#([550, 420], #(#("Prop_SandbagRound", 0, 0, -90))),
 		#([900, -250], #(#("Prop_SandbagStraight", 0, 0, 20))),
 		#([1000, 250], #(#("Prop_Crate", 0, 0, 40), #("Prop_WoodBarrel", -115, 35, 0))),
-		#([1500, -300], #(#("Prop_Crate", 0, 0, 35))),
 		#([2200, 50], #(#("Prop_Crate", 0, 0, -15), #("Prop_Drum", 115, 40, 0))),
 		#([2330, -380], #(#("Prop_UAZ", 0, 0, 35), #("Prop_JerrycanGreen", 123, 86, 20), #("Prop_JerrycanRed", 100, 119, -15))),
 		#([2500, 100], #(#("Prop_SandbagStraight", 0, 0, 90), #("Prop_SandbagStraight", 0, 0, 90, 48))),
-		#([3050, -200], #(#("Prop_Crate", 0, 0, -20), #("Prop_Drum", 120, 60, 0)))
+		#([3175, 420], #(#("Prop_MilitaryCrate", 0, 60, 90), #("Prop_MilitaryCrate", 4, -64, 88), #("Prop_MilitaryCrate", -2, 5, 93, 46), #("Prop_Machete", 0, -15, 70, 92), #("Prop_AmmoBox", 6, 45, 10, 92), #("Prop_AmmoCrate", -95, -10, -90), #("Prop_AmmoBox", -60, -78, 35), #("Prop_HandTruck", -110, 95, -60)))
 	)
 	local propReport = #()
 	local scaledProps = #("Prop_Crate", "Prop_WoodBarrel", "Prop_Drum", "Prop_DrumRusty", "Prop_JerrycanGreen", "Prop_JerrycanRed")
+	local wallGap = 62.0
+	fn wallPlacement x y gap =
+	(
+		local e = 10.0
+		for i = 1 to 6 do
+		(
+			local d = caveSDF x y
+			local g = [(caveSDF (x + e) y) - (caveSDF (x - e) y), (caveSDF x (y + e)) - (caveSDF x (y - e))]
+			if (length g) < 0.0001 do exit
+			g = normalize g
+			x -= g.x * (d - gap)
+			y -= g.y * (d - gap)
+		)
+		local g = [(caveSDF (x + e) y) - (caveSDF (x - e) y), (caveSDF x (y + e)) - (caveSDF x (y - e))]
+		#(x, y, (atan2 g.y g.x) + 90.0)
+	)
+	local drapes = #()
 	seed 4242
 	for cluster in propClusters do
 	(
@@ -392,6 +514,19 @@
 		(
 			local wx = center.x * G_SCALE + item[2]
 			local wy = center.y * G_SCALE + item[3]
+			local rot = item[4]
+			if classOf rot == String do
+			(
+				local placed = wallPlacement (wx / G_SCALE) (wy / G_SCALE) wallGap
+				wx = placed[1] * G_SCALE
+				wy = placed[2] * G_SCALE
+				rot = placed[3]
+			)
+			if (findItem G_DRAPE_PROPS item[1]) > 0 do
+			(
+				append drapes #(item[1], wx, wy, rot)
+				continue
+			)
 			local wz = (floorHeight (wx / G_SCALE) (wy / G_SCALE)) * G_SCALE - 2.0 + (if item.count >= 5 then item[5] else 0.0)
 			local p = Point name:item[1] pos:[0, 0, 0] size:60 box:true cross:false
 			if (findItem scaledProps item[1]) > 0 do
@@ -399,10 +534,15 @@
 				local s = random G_PROP_SCALE_MIN G_PROP_SCALE_MAX
 				p.scale = [s, s, s]
 			)
-			rotate p (angleAxis item[4] [0, 0, 1])
+			rotate p (angleAxis rot [0, 0, 1])
 			p.pos = [wx, wy, wz]
 			p.parent = root
 		)
+	)
+	if drapes.count > 0 do
+	(
+		local drapeObj = buildDrapeMesh drapes "Drape_Stage1" floorHeight G_SCALE g_texDir g_fxFile
+		drapeObj.parent = root
 	)
 
 	local propPoints = for o in objects where (classOf o == Point) and (matchPattern o.name pattern:"Prop_*") collect [o.pos.x / G_SCALE, o.pos.y / G_SCALE]
@@ -426,7 +566,25 @@
 		format "sight guard->% blocked:%\n" s (sightBlocked guardPos s) to:rep
 	format "Floor faces: %\n" (polyop.getNumFaces floorObj) to:rep
 	format "Wall faces: %\n" (polyop.getNumFaces shellObj) to:rep
-	format "Gate x: %  StageExit: % caveSDF:%\n" gateX g_stageExit (caveSDF g_stageExit.x g_stageExit.y) to:rep
+	format "tunnel mouth [4700,480] floor world z: % ceil world z: %\n" ((floorHeight 4700.0 480.0) * G_SCALE) ((ceilHeight 4700.0 480.0) * G_SCALE) to:rep
+	format "Gate x: %  wall x: %  floor-ceil at gate: %  StageExit: % caveSDF:%\n" gateX gateWallX (((ceilHeight gateWallX 0.0) - (floorHeight gateWallX 0.0)) * G_SCALE) g_stageExit (caveSDF g_stageExit.x g_stageExit.y) to:rep
+	local outsideY = g_gateAlcove[3] + g_gateAlcove[4] + 40.0
+	for gx = 3150.0 to 3600.0 by 25.0 do
+	(
+		format "  gate profile x:% height(center):% height(door edge):% height(beside alcove):% floor:%\n" gx (((ceilHeight gx 0.0) - (floorHeight gx 0.0)) * G_SCALE) (((ceilHeight gx gateHalfRaw) - (floorHeight gx gateHalfRaw)) * G_SCALE) (((ceilHeight gx outsideY) - (floorHeight gx outsideY)) * G_SCALE) ((floorHeight gx 0.0) * G_SCALE) to:rep
+	)
+	for yy = 8 to -8 by -1 do
+	(
+		local line = ""
+		for xx = 60 to 76 do
+		(
+			local px = xx * 50.0
+			local py = yy * 50.0
+			local h = ceilHeight px py
+			line += (if (alcoveSDF px py) > 0 then "+" else (if h <= 0.0 then "X" else (if (tunnelSDF px py) > 0 then "=" else "#")))
+		)
+		format "  gate map y:% %\n" (yy * 50) line to:rep
+	)
 
 	saveMaxFile outFile quiet:true
 	format "Saved: %\n" outFile to:rep
