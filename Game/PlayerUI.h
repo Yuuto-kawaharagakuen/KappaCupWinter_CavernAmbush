@@ -11,6 +11,10 @@ public:
 	bool Start() override;
 	void Update() override;
 	void Render(RenderContext& rc) override;
+	void SetHidden(bool isHidden)
+	{
+		m_isHidden = isHidden;
+	}
 
 	void SetPlayer(Player* player)
 	{
@@ -101,6 +105,7 @@ private:
 	int m_enemyCount = -1;
 	const wchar_t* m_stageLabel = L"";
 	bool m_isEnemyCountVisible = false;
+	bool m_isHidden = false;
 	FontRender m_keyText;
 	bool m_isKeyVisible = false;
 

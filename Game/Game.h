@@ -62,12 +62,11 @@ private:
 	GameFlow* m_flow = nullptr;
 	std::vector<SpawnedSoldier> m_soldiers;
 	bool m_isGameOver = false;
-	float m_gameOverTimer = 0.0f;
 	float m_clearTime = 0.0f;
 	EnTransition m_transition = enTransition_None;
 	bool m_isExitArmed = true;
 	bool m_isBackArmed = true;
 	float m_doorMessageTimer = 0.0f;
-	float m_clearDelayTimer = 0.0f;
+	bool m_isClearShown = false;
 	float m_transitionFadeInTime = 0.8f;
 };

@@ -11,18 +11,16 @@ public:
 	void Update() override;
 	void Render(RenderContext& rc) override;
 
-private:
-	static const int ROW_NUM = 3;
-	static const int SPARK_NUM = 28;
-	static const int DUST_NUM = 36;
-
-	struct Row
+	void SetFocus(const Vector3& focus)
 	{
-		FontRender label;
-		FontRender value;
-		float target = 0.0f;
-		int lastShown = -1;
-	};
+		m_focus = focus;
+		m_hasFocus = true;
+	}
+
+private:
+	static const int TIME_DIGIT_NUM = 8;
+	static const int SPARK_NUM = 12;
+	static const int DUST_NUM = 5;
 
 	struct Particle
 	{
@@ -31,36 +29,63 @@ private:
 		Vector3 velocity = Vector3::Zero;
 		float size = 1.0f;
 		float life = 0.0f;
-		float alpha = 1.0f;
 		float phase = 0.0f;
 	};
 
-	void InitRows();
-	void InitDust(Particle& dust, bool isRandomHeight);
+	void InitCamera();
+	void UpdateCamera();
+	void UpdateOverlay();
 	void UpdateTitle(const Vector3& shake);
-	void UpdateRows(const Vector3& shake);
-	void UpdateRank(const Vector3& shake);
+	void UpdateTime(const Vector3& shake);
+	void UpdateStamp(const Vector3& shake);
+	void UpdateComment(const Vector3& shake);
+	void UpdatePrompt();
 	void UpdateParticles(float deltaTime);
+	void UpdateExit(float deltaTime);
 	void SpawnSparks();
-	void FormatRowValue(int index, float value, wchar_t* text, size_t size) const;
+	void SetTimeText(float value);
+	void HandleInput();
+	float UiAlpha() const;
 
 	Fade* m_fade = nullptr;
-	SpriteRender m_background;
-	SpriteRender m_vignette;
-	SpriteRender m_titleLine;
+	SpriteRender m_flash;
+	SpriteRender m_grade;
+	SpriteRender m_barTop;
+	SpriteRender m_barBottom;
+	SpriteRender m_band;
+	SpriteRender m_titleRule;
+	SpriteRender m_inkSplat;
+	SpriteRender m_stampRing;
+	SpriteRender m_rankLetter;
+	SpriteRender m_rankFlash;
 	SpriteRender m_rankGlow;
+	SpriteRender m_buttonA;
 	FontRender m_titleText;
-	Row m_rows[ROW_NUM];
+	FontRender m_subtitleText;
+	FontRender m_timeLabel;
+	FontRender m_timeDigits[TIME_DIGIT_NUM];
 	FontRender m_rankLabel;
-	FontRender m_rankText;
 	FontRender m_commentText;
-	FontRender m_nextText;
+	FontRender m_promptText;
 	Particle m_sparks[SPARK_NUM];
 	Particle m_dusts[DUST_NUM];
+	std::wstring m_comment;
 	Vector4 m_rankColor = Vector4::White;
+	int m_rankLevel = 0;
+	float m_totalTime = 0.0f;
 	float m_timer = 0.0f;
+	float m_hitStop = 0.0f;
 	float m_shake = 0.0f;
+	float m_lastSkipTime = -1.0f;
 	float m_tickCooldown = 0.0f;
-	bool m_isRankShown = false;
+	int m_lastTickValue = -1;
+	bool m_isLocked = false;
+	bool m_isStamped = false;
 	bool m_isDecided = false;
+	float m_exitTimer = 0.0f;
+	Vector3 m_focus = Vector3::Zero;
+	bool m_hasFocus = false;
+	Vector3 m_cameraPosition = Vector3::Zero;
+	float m_baseViewAngle = 0.0f;
+	float m_cameraKick = 0.0f;
 };

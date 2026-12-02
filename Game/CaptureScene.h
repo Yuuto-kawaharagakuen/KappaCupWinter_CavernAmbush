@@ -69,4 +69,5 @@ private:
 	bool m_isTimed = false;
 	std::vector<float> m_timedShots;
 	float m_elapsed = 0.0f;
+	float m_killTime = 0.0f;
 };

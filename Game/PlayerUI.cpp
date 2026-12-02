@@ -773,6 +773,9 @@ void PlayerUI::UpdateScope()
 
 void PlayerUI::Render(RenderContext& rc)
 {
+	if (m_isHidden) {
+		return;
+	}
 	if (m_scopeAlpha > 0.0f) {
 		m_scope.Draw(rc);
 	}

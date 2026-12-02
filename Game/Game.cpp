@@ -18,19 +18,12 @@
 
 namespace
 {
-	const float GAME_OVER_DELAY = 1.5f;
-	const float GAME_OVER_FALL_SOUND_TIME = 0.7f;
-	const float GAME_OVER_FADE_TIME = 1.0f;
-	const float GAME_OVER_FADE_IN_TIME = 0.6f;
-	const Vector3 GAME_OVER_FADE_COLOR = { 0.10f, 0.03f, 0.025f };
 	const float TUNNEL_FADE_TIME = 0.9f;
 	const float TUNNEL_FADE_IN_TIME = 1.0f;
 	const Vector3 TUNNEL_FADE_COLOR = { 0.11f, 0.08f, 0.045f };
 	const wchar_t* const TRANSITION_CAPTION = L"移動中...";
 	const float DOOR_FADE_TIME = 1.2f;
-	const float CLEAR_DELAY = 1.2f;
-	const float CLEAR_FADE_TIME = 1.4f;
-	const Vector3 CLEAR_FADE_COLOR = { 1.0f, 0.92f, 0.75f };
+	const float CLEAR_FOCUS_HEIGHT = 140.0f;
 	const float AREA_TITLE_DELAY = 0.8f;
 	const float FLOOR_RAY_TOP = 280.0f;
 	const float FLOOR_RAY_BOTTOM = -600.0f;
@@ -53,25 +46,26 @@ namespace
 		float patrolZ;
 		float yaw;
 		Soldier::EnType type;
+		Soldier::EnPersonality personality;
 	};
 	const SoldierData STAGE1_SOLDIERS[] = {
-		{ -2356.0f, 0.0f, -2356.0f, 0.0f, -110.0f, Soldier::enType_Normal },
-		{ -857.0f, -536.0f, -428.0f, -804.0f, 0.0f, Soldier::enType_Normal },
-		{ -321.0f, 321.0f, 321.0f, 214.0f, 90.0f, Soldier::enType_Normal },
-		{ 1339.0f, 161.0f, 1768.0f, -54.0f, -90.0f, Soldier::enType_Normal },
-		{ 2785.0f, -589.0f, 2838.0f, -161.0f, 180.0f, Soldier::enType_Normal },
-		{ 2946.0f, 161.0f, 2946.0f, 161.0f, -90.0f, Soldier::enType_Normal },
+		{ -2356.0f, 0.0f, -2356.0f, 0.0f, -110.0f, Soldier::enType_Normal, Soldier::enPersonality_Ambusher },
+		{ -857.0f, -536.0f, -428.0f, -804.0f, 0.0f, Soldier::enType_Normal, Soldier::enPersonality_Rifleman },
+		{ -321.0f, 321.0f, 321.0f, 214.0f, 90.0f, Soldier::enType_Normal, Soldier::enPersonality_Rusher },
+		{ 1339.0f, 161.0f, 1768.0f, -54.0f, -90.0f, Soldier::enType_Normal, Soldier::enPersonality_Cautious },
+		{ 2785.0f, -589.0f, 2838.0f, -161.0f, 180.0f, Soldier::enType_Normal, Soldier::enPersonality_Rifleman },
+		{ 2946.0f, 161.0f, 2946.0f, 161.0f, -90.0f, Soldier::enType_Normal, Soldier::enPersonality_Ambusher },
 	};
 	const SoldierData STAGE2_SOLDIERS[] = {
-		{ -2838.0f, 107.0f, -2892.0f, 589.0f, 90.0f, Soldier::enType_Normal },
-		{ -1071.0f, -214.0f, -750.0f, 321.0f, 150.0f, Soldier::enType_Normal },
-		{ 214.0f, 482.0f, 964.0f, 268.0f, -90.0f, Soldier::enType_Shield },
-		{ 857.0f, -482.0f, 1285.0f, -161.0f, -90.0f, Soldier::enType_Normal },
-		{ -1714.0f, -2035.0f, -1392.0f, -2410.0f, 180.0f, Soldier::enType_Normal },
-		{ 214.0f, 2303.0f, 214.0f, 2303.0f, 180.0f, Soldier::enType_Shield },
-		{ 1714.0f, -1874.0f, 1714.0f, -1874.0f, -32.0f, Soldier::enType_Normal },
-		{ 3159.0f, -107.0f, 2892.0f, 268.0f, -90.0f, Soldier::enType_Captain },
-		{ 3427.0f, 375.0f, 3320.0f, -268.0f, -90.0f, Soldier::enType_Shield },
+		{ -2838.0f, 107.0f, -2892.0f, 589.0f, 90.0f, Soldier::enType_Normal, Soldier::enPersonality_Rusher },
+		{ -1071.0f, -214.0f, -750.0f, 321.0f, 150.0f, Soldier::enType_Normal, Soldier::enPersonality_Cautious },
+		{ 214.0f, 482.0f, 964.0f, 268.0f, -90.0f, Soldier::enType_Shield, Soldier::enPersonality_Rifleman },
+		{ 857.0f, -482.0f, 1285.0f, -161.0f, -90.0f, Soldier::enType_Normal, Soldier::enPersonality_Rifleman },
+		{ -1714.0f, -2035.0f, -1392.0f, -2410.0f, 180.0f, Soldier::enType_Normal, Soldier::enPersonality_Cautious },
+		{ 214.0f, 2303.0f, 214.0f, 2303.0f, 180.0f, Soldier::enType_Shield, Soldier::enPersonality_Rifleman },
+		{ 1714.0f, -1874.0f, 1714.0f, -1874.0f, -32.0f, Soldier::enType_Normal, Soldier::enPersonality_Ambusher },
+		{ 3159.0f, -107.0f, 2892.0f, 268.0f, -90.0f, Soldier::enType_Captain, Soldier::enPersonality_Rifleman },
+		{ 3427.0f, 375.0f, 3320.0f, -268.0f, -90.0f, Soldier::enType_Shield, Soldier::enPersonality_Rifleman },
 	};
 	struct StageSoldiers
 	{
@@ -139,6 +133,7 @@ bool Game::Start()
 	m_effectManager = NewGO<EffectManager>(0, ObjectName::EFFECT_MANAGER);
 
 	m_player = NewGO<Player>(0, ObjectName::PLAYER);
+	m_player->SetStartHp(m_flow->GetPlayerHp());
 	if (m_flow->IsEnteredFromBack() && m_stage->HasExit()) {
 		m_player->SetPosition(m_stage->GetExitPosition());
 		m_player->SetStartDiving(true);
@@ -182,6 +177,7 @@ void Game::SpawnSoldiers(float fallbackY)
 		Vector3 patrol = FindFloorPosition(data.patrolX, data.patrolZ, fallbackY);
 		Soldier* soldier = NewGO<Soldier>(0, ObjectName::ENEMY);
 		soldier->SetType(data.type);
+		soldier->SetPersonality(data.personality);
 		soldier->SetPosition(start);
 		soldier->SetYaw(data.yaw);
 		soldier->AddPatrolPoint(start);
@@ -216,10 +212,16 @@ void Game::Update()
 		m_clearTime += g_gameTime->GetFrameDeltaTime();
 	}
 	UpdateSoldiers();
-	if (m_boss != nullptr && m_boss->IsDefeated()) {
-		m_clearDelayTimer += g_gameTime->GetFrameDeltaTime();
-		if (m_clearDelayTimer >= CLEAR_DELAY) {
-			StartTransition(enTransition_Next, CLEAR_FADE_TIME, CLEAR_FADE_COLOR, nullptr);
+	if (m_boss != nullptr && m_boss->IsDead()) {
+		if (!m_isClearShown) {
+			m_isClearShown = true;
+			m_flow->ClearCurrentStage(m_clearTime);
+			m_player->Freeze();
+			m_playerUI->SetHidden(true);
+			Vector3 focus = m_boss->GetPosition();
+			focus.y += CLEAR_FOCUS_HEIGHT;
+			GameClear* clear = NewGO<GameClear>(0, ObjectName::GAME_CLEAR);
+			clear->SetFocus(focus);
 		}
 		return;
 	}
@@ -251,7 +253,7 @@ void Game::UpdateBgm()
 		return;
 	}
 	float deltaTime = g_gameTime->GetFrameDeltaTime();
-	if (m_transition != enTransition_None || m_isGameOver) {
+	if (m_transition != enTransition_None || m_isGameOver || m_isClearShown) {
 		m_bgmVolume = max(0.0f, m_bgmVolume - BGM_VOLUME * deltaTime / BGM_FADE_OUT_TIME);
 	}
 	else {
@@ -335,6 +337,7 @@ void Game::UpdateTransition()
 	if (!m_fade->IsBlack()) {
 		return;
 	}
+	m_flow->SetPlayerHp(m_player->GetHp());
 	if (m_transition == enTransition_Back) {
 		m_flow->ReturnToPreviousStage(m_clearTime);
 		NewGO<Game>(0, ObjectName::GAME);
@@ -351,25 +354,14 @@ void Game::UpdateTransition()
 
 void Game::UpdateGameOver()
 {
-	if (!m_isGameOver) {
-		float prevTimer = m_gameOverTimer;
-		m_gameOverTimer += g_gameTime->GetFrameDeltaTime();
-		if (prevTimer < GAME_OVER_FALL_SOUND_TIME && m_gameOverTimer >= GAME_OVER_FALL_SOUND_TIME) {
-			SoundList::Play(SoundId::EnemyDown, 0.9f);
-		}
-		if (m_gameOverTimer >= GAME_OVER_DELAY) {
-			m_isGameOver = true;
-			m_fade->StartFadeOut(GAME_OVER_FADE_TIME, GAME_OVER_FADE_COLOR);
-		}
+	if (m_isGameOver) {
 		return;
 	}
-
-	if (m_fade->IsBlack()) {
-		m_flow->AddPlayTime(m_clearTime);
-		NewGO<GameOver>(0, ObjectName::GAME_OVER);
-		m_fade->StartFadeIn(GAME_OVER_FADE_IN_TIME);
-		DeleteGO(this);
-	}
+	m_isGameOver = true;
+	m_flow->AddPlayTime(m_clearTime);
+	m_player->Freeze();
+	m_playerUI->SetHidden(true);
+	NewGO<GameOver>(0, ObjectName::GAME_OVER);
 }
 
 void Game::Render(RenderContext& rc)

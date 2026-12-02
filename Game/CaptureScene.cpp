@@ -5,6 +5,10 @@
 #include "ObjectNames.h"
 #include "Title.h"
 #include "Fade.h"
+#include "Game.h"
+#include "Boss.h"
+#include "EnemyBase.h"
+#include "Player.h"
 #include <fstream>
 
 namespace
@@ -21,6 +25,8 @@ namespace
 	const Vector3 FILL_LIGHT_OFFSET = { 0.0f, 260.0f, 120.0f };
 	const Vector3 FILL_LIGHT_COLOR = { 2.2f, 2.0f, 1.8f };
 	const float FILL_LIGHT_RANGE = 700.0f;
+	const float CLEAR_KILL_TIME = 6.0f;
+	const float CLEAR_SHOT_OFFSETS[] = { 0.05f, 0.3f, 0.6f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f, 5.0f, 7.0f };
 
 	std::wstring GetArgAfter(const std::wstring& commandLine, const wchar_t* key)
 	{
@@ -78,6 +84,29 @@ bool CaptureScene::Start()
 	if (m_subject == L"title") {
 		m_isTimed = true;
 		m_timedShots = { 3.0f, 8.0f, 13.0f, 18.0f, 23.0f, 28.0f };
+		return true;
+	}
+	if (m_subject == L"clear") {
+		m_isTimed = true;
+		m_killTime = CLEAR_KILL_TIME;
+		for (float offset : CLEAR_SHOT_OFFSETS) {
+			m_timedShots.push_back(CLEAR_KILL_TIME + offset);
+		}
+		GameFlow* flow = GameFlow::Get();
+		flow->StartNewGame();
+		flow->ClearCurrentStage(0.0f);
+		flow->ClearCurrentStage(0.0f);
+		NewGO<Game>(0, ObjectName::GAME);
+		return true;
+	}
+	if (m_subject == L"gameover") {
+		m_isTimed = true;
+		m_killTime = CLEAR_KILL_TIME;
+		for (float offset : CLEAR_SHOT_OFFSETS) {
+			m_timedShots.push_back(CLEAR_KILL_TIME + offset);
+		}
+		GameFlow::Get()->StartNewGame();
+		NewGO<Game>(0, ObjectName::GAME);
 		return true;
 	}
 	if (m_subject == L"fade") {
@@ -231,7 +260,20 @@ void CaptureScene::Update()
 {
 	float deltaTime = g_gameTime->GetFrameDeltaTime();
 	if (m_isTimed) {
-		m_elapsed += deltaTime;
+		m_elapsed += min(deltaTime, 0.1f);
+		if (m_killTime > 0.0f && m_elapsed >= m_killTime) {
+			m_killTime = 0.0f;
+			Player* player = FindGO<Player>(ObjectName::PLAYER);
+			if (m_subject == L"gameover" && player != nullptr) {
+				player->Damage(100000);
+			}
+			QueryGOs<EnemyBase>(ObjectName::ENEMY, [](EnemyBase* enemy) {
+				if (dynamic_cast<Boss*>(enemy) != nullptr) {
+					enemy->Damage(100000, Vector3::AxisZ);
+				}
+				return true;
+			});
+		}
 		if (m_shotIndex + 1 < static_cast<int>(m_timedShots.size()) && m_elapsed >= m_timedShots[m_shotIndex + 1]) {
 			m_shotIndex++;
 			wchar_t name[64];
