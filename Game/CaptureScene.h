@@ -23,6 +23,14 @@ private:
 		enClip_Death,
 		enClip_Look,
 		enClip_Aim,
+		enClip_AimWalk,
+		enClip_Run,
+		enClip_Back,
+		enClip_StrafeL,
+		enClip_StrafeR,
+		enClip_Hit,
+		enClip_AimIdle,
+		enClip_CrouchAim,
 		enClip_Num,
 	};
 	struct Shot

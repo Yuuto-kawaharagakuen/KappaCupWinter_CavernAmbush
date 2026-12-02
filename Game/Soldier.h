@@ -69,6 +69,14 @@ private:
 		enAnimationClip_Death,
 		enAnimationClip_Look,
 		enAnimationClip_Aim,
+		enAnimationClip_AimWalk,
+		enAnimationClip_Run,
+		enAnimationClip_Back,
+		enAnimationClip_StrafeL,
+		enAnimationClip_StrafeR,
+		enAnimationClip_Hit,
+		enAnimationClip_AimIdle,
+		enAnimationClip_CrouchAim,
 		enAnimationClip_Num,
 	};
 
@@ -103,10 +111,16 @@ private:
 	void UpdateMark(float deltaTime);
 	void UpdatePaused() override;
 	void UpdateAnimation();
-	void UpdateFootstep(bool isWalking, float animationSpeed);
+	void UpdateFootstep(bool isWalking, float animationSpeed, float stepInterval);
+	EnAnimationClip ChooseMoveClip(float speed, float& animationSpeed, float& stepInterval) const;
 	Vector3 GetEyePosition() const;
 	Vector3 GetPlayerAimPosition() const;
 	Vector3 GetBonePosition(int boneId) const;
+	void UpdateBurst(float deltaTime, bool canFire);
+	void AlertNeighbors();
+	void ReceiveAlert(const Vector3& position);
+	void UpdatePendingAlert(float deltaTime);
+	void StopBurst(float delay);
 
 	Player* m_player = nullptr;
 	AnimationClip m_animationClips[enAnimationClip_Num];
@@ -136,6 +150,18 @@ private:
 	Vector3 m_attackMoveTarget = Vector3::Zero;
 	float m_strafeSide = 1.0f;
 	float m_stepTimer = 0.0f;
+	float m_jitter = 1.0f;
+	float m_reactionTime = 0.45f;
+	int m_burstLeft = 0;
+	bool m_missBurst = false;
+	bool m_isSteady = false;
+	float m_staggerTimer = 0.0f;
+	float m_flinch = 0.0f;
+	bool m_wasPlayerUnderground = false;
+	float m_lookTimer = 0.0f;
+	float m_lookYaw = 0.0f;
+	float m_pendingAlertTimer = -1.0f;
+	Vector3 m_pendingAlertPosition = Vector3::Zero;
 
 	FontRender m_mark;
 	float m_markTimer = 0.0f;

@@ -12,7 +12,7 @@ namespace
 	const wchar_t* const CAPTURE_ARG = L"-capture";
 	const wchar_t* const SHIELD_MOUNT_BONE = L"ShieldMount";
 	const char* const SHIELD_MODEL_PATH = "Assets/modelData/Prop_RiotShield.tkm";
-	const char* const CLIP_NAMES[] = { "Idle", "Walk", "Shoot", "Death", "Look", "Aim" };
+	const char* const CLIP_NAMES[] = { "Idle", "Walk", "Shoot", "Death", "Look", "Aim", "AimWalk", "Run", "Back", "StrafeL", "StrafeR", "Hit", "AimIdle", "CrouchAim" };
 	const float CAMERA_NEAR = 0.5f;
 	const float CAMERA_FAR = 20000.0f;
 	const float FLOOR_RAY_LENGTH = 3000.0f;
@@ -124,9 +124,13 @@ void CaptureScene::InitSubject()
 	bool isShield = m_subject == L"shield";
 	std::string prefix = isShield ? "SwatShield_" : "Swat_";
 	for (int i = 0; i < enClip_Num; i++) {
-		std::string path = "Assets/animData/" + prefix + CLIP_NAMES[i] + ".tka";
+		std::string name = CLIP_NAMES[i];
+		if (isShield && i > enClip_AimWalk) {
+			name = i <= enClip_StrafeR ? "AimWalk" : "Aim";
+		}
+		std::string path = "Assets/animData/" + prefix + name + ".tka";
 		m_clips[i].Load(path.c_str());
-		m_clips[i].SetLoopFlag(i != enClip_Shoot && i != enClip_Death);
+		m_clips[i].SetLoopFlag(i != enClip_Shoot && i != enClip_Death && i != enClip_Hit);
 	}
 	m_model.Init(isShield ? "Assets/modelData/SwatShield.tkm" : "Assets/modelData/SwatSoldier.tkm", m_clips, enClip_Num);
 	float scale = m_subject == L"captain" ? 1.12f : 1.0f;
@@ -153,6 +157,14 @@ void CaptureScene::BuildShots()
 		{ enClip_Shoot, 0.07f, L"shoot" },
 		{ enClip_Walk, 0.27f, L"walk" },
 		{ enClip_Walk, 0.8f, L"walkb" },
+		{ enClip_AimWalk, 0.27f, L"aimwalk" },
+		{ enClip_Run, 0.2f, L"run" },
+		{ enClip_Back, 0.4f, L"back" },
+		{ enClip_StrafeL, 0.3f, L"strafel" },
+		{ enClip_StrafeR, 0.4f, L"strafer" },
+		{ enClip_Hit, 0.25f, L"hit" },
+		{ enClip_AimIdle, 0.5f, L"aimidle" },
+		{ enClip_CrouchAim, 0.5f, L"crouchaim" },
 		{ enClip_Idle, 0.5f, L"idle" },
 	};
 	struct View

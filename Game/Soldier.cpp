@@ -18,6 +18,14 @@ namespace
 		"Assets/animData/Swat_Death.tka",
 		"Assets/animData/Swat_Look.tka",
 		"Assets/animData/Swat_Aim.tka",
+		"Assets/animData/Swat_AimWalk.tka",
+		"Assets/animData/Swat_Run.tka",
+		"Assets/animData/Swat_Back.tka",
+		"Assets/animData/Swat_StrafeL.tka",
+		"Assets/animData/Swat_StrafeR.tka",
+		"Assets/animData/Swat_Hit.tka",
+		"Assets/animData/Swat_AimIdle.tka",
+		"Assets/animData/Swat_CrouchAim.tka",
 	};
 	const char* const SHIELD_SOLDIER_MODEL_PATH = "Assets/modelData/SwatShield.tkm";
 	const char* const SHIELD_ANIMATION_PATHS[] = {
@@ -26,6 +34,14 @@ namespace
 		"Assets/animData/SwatShield_Shoot.tka",
 		"Assets/animData/SwatShield_Death.tka",
 		"Assets/animData/SwatShield_Look.tka",
+		"Assets/animData/SwatShield_Aim.tka",
+		"Assets/animData/SwatShield_AimWalk.tka",
+		"Assets/animData/SwatShield_Walk.tka",
+		"Assets/animData/SwatShield_AimWalk.tka",
+		"Assets/animData/SwatShield_AimWalk.tka",
+		"Assets/animData/SwatShield_AimWalk.tka",
+		"Assets/animData/SwatShield_Aim.tka",
+		"Assets/animData/SwatShield_Aim.tka",
 		"Assets/animData/SwatShield_Aim.tka",
 	};
 	const wchar_t* const MUZZLE_BONE = L"SoldierMuzzle";
@@ -41,14 +57,34 @@ namespace
 	const float AVOID_COUNT_RESET_TIME = 3.0f;
 	const float MOVE_INTENT_THRESHOLD = 10.0f;
 	const float ANIMATION_BLEND_TIME = 0.2f;
+	const float COMBAT_BLEND_TIME = 0.12f;
 	const float SHOOT_BLEND_TIME = 0.05f;
 	const float WALK_ANIMATION_THRESHOLD = 10.0f;
+	const float HIT_BLEND_TIME = 0.06f;
+	const float RUN_THRESHOLD = 250.0f;
+	const float FORWARD_DOT = 0.6f;
+	const float ANIMATION_RATE_MIN = 0.7f;
+	const float ANIMATION_RATE_MAX = 1.5f;
+	struct MoveClipParam
+	{
+		float nativeSpeed;
+		float cycleTime;
+	};
+	const MoveClipParam RUN_CLIP = { 380.0f, 20.0f / 30.0f };
+	const MoveClipParam BACK_CLIP = { 120.0f, 38.0f / 30.0f };
+	const MoveClipParam STRAFE_L_CLIP = { 150.0f, 31.0f / 30.0f };
+	const MoveClipParam STRAFE_R_CLIP = { 130.0f, 43.0f / 30.0f };
+	const MoveClipParam WALK_CLIP = { 140.0f, 32.0f / 30.0f };
 	const float CAPSULE_RADIUS = 30.0f;
 	const float CAPSULE_HEIGHT = 120.0f;
 
 	const float WALK_SPEED = 140.0f;
-	const float ALERT_SPEED = 220.0f;
+	const float ALERT_SPEED = 300.0f;
 	const float TURN_SPEED = 220.0f;
+	const float COMBAT_TURN_SPEED = 540.0f;
+	const float TURN_MIN_SPEED = 90.0f;
+	const float TURN_EASE = 9.0f;
+	const float JITTER = 0.15f;
 	const float ARRIVE_DISTANCE = 30.0f;
 	const float PATROL_WAIT_TIME = 1.5f;
 
@@ -70,10 +106,15 @@ namespace
 	const float APPROACH_LOOK_ANGLE = 45.0f;
 	const float APPROACH_LOOK_SPEED = 2.2f;
 	const float DIVING_AIM_HEIGHT = 20.0f;
-	const float REACTION_TIME = 0.45f;
+	const float REACTION_TIME_MIN = 0.25f;
+	const float REACTION_TIME_RANGE = 0.45f;
 	const float LOST_TIME = 2.0f;
 	const float ALERT_LOOK_TIME = 3.0f;
-	const float ALERT_LOOK_SPEED = 1.6f;
+	const float ALERT_LOOK_HOLD_MIN = 0.6f;
+	const float ALERT_LOOK_HOLD_RANGE = 0.8f;
+	const float NEIGHBOR_ALERT_RANGE = 1200.0f;
+	const float NEIGHBOR_ALERT_DELAY_MIN = 0.3f;
+	const float NEIGHBOR_ALERT_DELAY_RANGE = 0.5f;
 	const float ALERT_LOOK_ANGLE = 70.0f;
 
 	const float FIRST_SHOT_DELAY = 0.5f;
@@ -85,9 +126,21 @@ namespace
 	const float STEP_FIRST_RATE = 0.3f;
 	const float STEP_VOLUME = 0.8f;
 	const float STEP_SOUND_RANGE = 1600.0f;
-	const float SHOT_FACING_ANGLE = 12.0f;
+	const float SHOT_FACING_ANGLE = 20.0f;
 	const float SHOT_SPREAD = 0.035f;
-	const int SHOT_DAMAGE = 10;
+	const int SHOT_DAMAGE = 7;
+	const int BURST_MIN = 2;
+	const int BURST_RANGE = 2;
+	const float BURST_SHOT_INTERVAL = 0.13f;
+	const float BURST_PAUSE_RATE = 1.4f;
+	const float BURST_PAUSE_RANDOM = 0.6f;
+	const float MISS_OFFSET_MIN = 55.0f;
+	const float MISS_OFFSET_RANGE = 40.0f;
+	const float STAGGER_TIME = 0.45f;
+	const float FLINCH_ANGLE = 12.0f;
+	const float FLINCH_RECOVER_SPEED = 7.0f;
+	const float STAGGER_SHOT_DELAY = 0.35f;
+	const float STEADY_RATE = 0.35f;
 	const float MUZZLE_HEIGHT = 152.0f;
 	const float MUZZLE_FORWARD = 62.0f;
 	const float MUZZLE_RIGHT = -6.0f;
@@ -98,7 +151,7 @@ namespace
 	const float ATTACK_HOLD_TIME_RANGE = 1.2f;
 	const float ATTACK_FIRST_HOLD_TIME = 1.0f;
 	const float ATTACK_RETRY_TIME = 0.5f;
-	const float ATTACK_REAIM_DELAY = 0.35f;
+	const float ATTACK_REAIM_DELAY = 0.1f;
 	const float ATTACK_RADIAL_LIMIT = 200.0f;
 	const float ATTACK_FLOOR_RAY_UP = 150.0f;
 	const float ATTACK_FLOOR_RAY_DOWN = 300.0f;
@@ -190,6 +243,7 @@ namespace
 	{
 		return static_cast<float>(rand()) / RAND_MAX;
 	}
+
 }
 
 Soldier::Soldier()
@@ -205,12 +259,16 @@ void Soldier::OnStart()
 	bool isShield = m_type == enType_Shield;
 	for (int i = 0; i < enAnimationClip_Num; i++) {
 		m_animationClips[i].Load(isShield ? SHIELD_ANIMATION_PATHS[i] : ANIMATION_PATHS[i]);
-		m_animationClips[i].SetLoopFlag(i != enAnimationClip_Shoot && i != enAnimationClip_Death);
+		m_animationClips[i].SetLoopFlag(i != enAnimationClip_Shoot && i != enAnimationClip_Death && i != enAnimationClip_Hit);
 	}
 	const TypeParam& param = GetTypeParam(m_type);
 	InitBase(isShield ? SHIELD_SOLDIER_MODEL_PATH : MODEL_PATH, param.maxHp, CAPSULE_RADIUS, CAPSULE_HEIGHT, m_animationClips, enAnimationClip_Num);
 	m_modelScale = param.modelScale;
 	m_grenadeTimer = CAPTAIN_GRENADE_FIRST_DELAY;
+	m_jitter = 1.0f + RandomRange(JITTER);
+	m_reactionTime = REACTION_TIME_MIN + Random01() * REACTION_TIME_RANGE;
+	m_isSteady = m_type == enType_Captain || Random01() < STEADY_RATE;
+	m_waitTimer = Random01() * PATROL_WAIT_TIME;
 	m_muzzleBoneId = m_model.FindBoneID(MUZZLE_BONE);
 	if (isShield) {
 		m_shieldMountBoneId = m_model.FindBoneID(SHIELD_MOUNT_BONE);
@@ -237,16 +295,28 @@ void Soldier::UpdateAlive()
 	m_moveSpeed.x = 0.0f;
 	m_moveSpeed.z = 0.0f;
 
-	switch (m_state) {
-	case enState_Patrol:
-		UpdatePatrol(deltaTime);
-		break;
-	case enState_Alert:
-		UpdateAlert(deltaTime);
-		break;
-	case enState_Attack:
-		UpdateAttack(deltaTime);
-		break;
+	bool isPlayerUnderground = m_player != nullptr && m_player->IsUnderground();
+	if (m_wasPlayerUnderground && !isPlayerUnderground) {
+		m_missBurst = true;
+	}
+	m_wasPlayerUnderground = isPlayerUnderground;
+	UpdatePendingAlert(deltaTime);
+
+	if (m_staggerTimer > 0.0f) {
+		m_staggerTimer -= deltaTime;
+	}
+	else {
+		switch (m_state) {
+		case enState_Patrol:
+			UpdatePatrol(deltaTime);
+			break;
+		case enState_Alert:
+			UpdateAlert(deltaTime);
+			break;
+		case enState_Attack:
+			UpdateAttack(deltaTime);
+			break;
+		}
 	}
 
 	UpdateAvoid(deltaTime);
@@ -259,34 +329,84 @@ void Soldier::UpdateAlive()
 
 void Soldier::UpdateAnimation()
 {
+	float speed = sqrtf(m_moveSpeed.x * m_moveSpeed.x + m_moveSpeed.z * m_moveSpeed.z);
+	bool isMoving = speed > WALK_ANIMATION_THRESHOLD;
 	if (m_isShooting) {
-		if (m_model.IsPlayingAnimation()) {
+		if (m_model.IsPlayingAnimation() && !isMoving && m_staggerTimer <= 0.0f) {
 			return;
 		}
 		m_isShooting = false;
 	}
 
-	float speed = sqrtf(m_moveSpeed.x * m_moveSpeed.x + m_moveSpeed.z * m_moveSpeed.z);
+	bool isCombat = m_state == enState_Attack;
+	bool isShield = m_type == enType_Shield;
 	EnAnimationClip next = enAnimationClip_Idle;
-	if (speed > WALK_ANIMATION_THRESHOLD) {
-		next = enAnimationClip_Walk;
+	float animationSpeed = m_jitter;
+	float stepInterval = 0.0f;
+	float blendTime = isCombat ? COMBAT_BLEND_TIME : ANIMATION_BLEND_TIME;
+	if (m_staggerTimer > 0.0f && !isShield) {
+		next = enAnimationClip_Hit;
+		animationSpeed = 1.0f;
+		blendTime = HIT_BLEND_TIME;
+	}
+	else if (isMoving) {
+		next = ChooseMoveClip(speed, animationSpeed, stepInterval);
 	}
 	else if (m_state == enState_Alert) {
 		next = enAnimationClip_Look;
 	}
-	else if (m_state == enState_Attack) {
-		next = enAnimationClip_Aim;
+	else if (isCombat) {
+		next = isShield ? enAnimationClip_Aim : enAnimationClip_AimIdle;
 	}
 	if (next != m_currentAnimation) {
-		m_model.PlayAnimation(next, ANIMATION_BLEND_TIME);
+		m_model.PlayAnimation(next, blendTime);
 		m_currentAnimation = next;
 	}
-	float animationSpeed = next == enAnimationClip_Walk ? speed / WALK_SPEED : 1.0f;
 	m_model.SetAnimationSpeed(animationSpeed);
-	UpdateFootstep(next == enAnimationClip_Walk, animationSpeed);
+	UpdateFootstep(stepInterval > 0.0f, animationSpeed, stepInterval);
 }
 
-void Soldier::UpdateFootstep(bool isWalking, float animationSpeed)
+Soldier::EnAnimationClip Soldier::ChooseMoveClip(float speed, float& animationSpeed, float& stepInterval) const
+{
+	const MoveClipParam* param = &WALK_CLIP;
+	EnAnimationClip clip = enAnimationClip_Walk;
+	if (m_state == enState_Attack) {
+		Vector3 move = { m_moveSpeed.x, 0.0f, m_moveSpeed.z };
+		move.Normalize();
+		float yawRad = Math::DegToRad(m_yaw);
+		Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
+		Vector3 side = { cosf(yawRad), 0.0f, -sinf(yawRad) };
+		float forwardDot = move.Dot(forward);
+		if (forwardDot >= FORWARD_DOT) {
+			clip = speed >= RUN_THRESHOLD ? enAnimationClip_Run : enAnimationClip_AimWalk;
+			param = speed >= RUN_THRESHOLD ? &RUN_CLIP : &WALK_CLIP;
+		}
+		else if (forwardDot <= -FORWARD_DOT) {
+			clip = enAnimationClip_Back;
+			param = &BACK_CLIP;
+		}
+		else if (move.Dot(side) > 0.0f) {
+			clip = enAnimationClip_StrafeL;
+			param = &STRAFE_L_CLIP;
+		}
+		else {
+			clip = enAnimationClip_StrafeR;
+			param = &STRAFE_R_CLIP;
+		}
+		if (m_type == enType_Shield) {
+			param = &WALK_CLIP;
+		}
+	}
+	else if (speed >= RUN_THRESHOLD) {
+		clip = enAnimationClip_Run;
+		param = m_type == enType_Shield ? &WALK_CLIP : &RUN_CLIP;
+	}
+	animationSpeed = MathUtil::Clamp(speed / param->nativeSpeed, ANIMATION_RATE_MIN, ANIMATION_RATE_MAX);
+	stepInterval = param->cycleTime * 0.5f;
+	return clip;
+}
+
+void Soldier::UpdateFootstep(bool isWalking, float animationSpeed, float stepInterval)
 {
 	if (!isWalking) {
 		m_stepTimer = STEP_INTERVAL * STEP_FIRST_RATE;
@@ -296,7 +416,7 @@ void Soldier::UpdateFootstep(bool isWalking, float animationSpeed)
 	if (m_stepTimer > 0.0f) {
 		return;
 	}
-	m_stepTimer += STEP_INTERVAL;
+	m_stepTimer += stepInterval;
 	SoundList::PlayAt(SoundId::SoldierStep, STEP_VOLUME, m_position, STEP_SOUND_RANGE);
 }
 
@@ -366,7 +486,7 @@ void Soldier::GiveUpMove()
 void Soldier::AdvancePatrolPoint()
 {
 	m_patrolIndex = (m_patrolIndex + 1) % static_cast<int>(m_patrolPoints.size());
-	m_waitTimer = PATROL_WAIT_TIME;
+	m_waitTimer = PATROL_WAIT_TIME * (0.6f + Random01() * 0.8f);
 }
 
 void Soldier::UpdatePatrol(float deltaTime)
@@ -374,7 +494,7 @@ void Soldier::UpdatePatrol(float deltaTime)
 	if (CanSeePlayer()) {
 		TurnTo(m_player->GetPosition(), deltaTime);
 		m_reactionTimer += deltaTime;
-		if (m_reactionTimer >= REACTION_TIME) {
+		if (m_reactionTimer >= m_reactionTime) {
 			ChangeState(enState_Attack);
 		}
 		return;
@@ -386,6 +506,7 @@ void Soldier::UpdatePatrol(float deltaTime)
 		ChangeState(enState_Alert);
 		return;
 	}
+	float walkSpeed = WALK_SPEED * m_jitter;
 
 	if (m_patrolPoints.empty()) {
 		return;
@@ -394,7 +515,7 @@ void Soldier::UpdatePatrol(float deltaTime)
 		m_waitTimer -= deltaTime;
 		return;
 	}
-	if (MoveTo(m_patrolPoints[m_patrolIndex], WALK_SPEED)) {
+	if (MoveTo(m_patrolPoints[m_patrolIndex], walkSpeed)) {
 		AdvancePatrolPoint();
 	}
 	else {
@@ -407,7 +528,7 @@ void Soldier::UpdateAlert(float deltaTime)
 	if (CanSeePlayer()) {
 		TurnTo(m_player->GetPosition(), deltaTime);
 		m_reactionTimer += deltaTime;
-		if (m_reactionTimer >= REACTION_TIME * 0.5f) {
+		if (m_reactionTimer >= m_reactionTime * 0.5f) {
 			ChangeState(enState_Attack);
 		}
 		return;
@@ -432,9 +553,18 @@ void Soldier::UpdateAlert(float deltaTime)
 		return;
 	}
 
+	if (m_alertTimer <= 0.0f) {
+		m_lookYaw = m_yaw;
+		m_lookTimer = 0.0f;
+	}
 	m_alertTimer += deltaTime;
-	m_yaw += sinf(m_alertTimer * ALERT_LOOK_SPEED * Math::PI) * ALERT_LOOK_ANGLE * deltaTime;
-	if (m_alertTimer >= ALERT_LOOK_TIME) {
+	m_lookTimer -= deltaTime;
+	if (m_lookTimer <= 0.0f) {
+		m_lookYaw = m_yaw + RandomRange(ALERT_LOOK_ANGLE + 40.0f);
+		m_lookTimer = ALERT_LOOK_HOLD_MIN + Random01() * ALERT_LOOK_HOLD_RANGE;
+	}
+	TurnToYaw(m_lookYaw, deltaTime);
+	if (m_alertTimer >= ALERT_LOOK_TIME * m_jitter) {
 		ChangeState(enState_Patrol);
 	}
 }
@@ -469,14 +599,12 @@ void Soldier::UpdateAttack(float deltaTime)
 void Soldier::UpdateAttackStrafe(float deltaTime, bool isTracking)
 {
 	m_attackTimer -= deltaTime;
+	TurnTo(m_lastKnownPosition, deltaTime);
 	if (m_isAttackMoving) {
-		bool isArrived = MoveTo(m_attackMoveTarget, GetTypeParam(m_type).attackMoveSpeed);
-		if (!isArrived) {
-			TurnTo(m_attackMoveTarget, deltaTime);
-		}
+		bool isArrived = StepTo(m_attackMoveTarget, GetTypeParam(m_type).attackMoveSpeed * m_jitter);
 		if (isArrived || m_attackTimer <= 0.0f) {
 			m_isAttackMoving = false;
-			m_attackTimer = ATTACK_HOLD_TIME_MIN + Random01() * ATTACK_HOLD_TIME_RANGE;
+			m_attackTimer = (ATTACK_HOLD_TIME_MIN + Random01() * ATTACK_HOLD_TIME_RANGE) * m_jitter;
 			if (m_shotTimer < ATTACK_REAIM_DELAY) {
 				m_shotTimer = ATTACK_REAIM_DELAY;
 			}
@@ -484,16 +612,11 @@ void Soldier::UpdateAttackStrafe(float deltaTime, bool isTracking)
 		return;
 	}
 
-	TurnTo(m_lastKnownPosition, deltaTime);
 	if (isTracking) {
-		m_shotTimer -= deltaTime;
 		float targetYaw = MathUtil::YawFromDirection(m_lastKnownPosition - m_position);
-		if (m_shotTimer <= 0.0f && fabsf(AngleDiff(m_yaw, targetYaw)) <= SHOT_FACING_ANGLE) {
-			Shoot();
-			m_shotTimer = GetTypeParam(m_type).shotInterval;
-		}
+		UpdateBurst(deltaTime, fabsf(AngleDiff(m_yaw, targetYaw)) <= SHOT_FACING_ANGLE);
 	}
-	if (m_attackTimer <= 0.0f && !m_isShooting) {
+	if (m_attackTimer <= 0.0f && !m_isShooting && m_burstLeft <= 0) {
 		if (ChooseAttackMove()) {
 			m_isAttackMoving = true;
 			m_attackTimer = ATTACK_MOVE_TIMEOUT;
@@ -568,11 +691,15 @@ void Soldier::ChangeState(EnState state)
 	m_alertTimer = 0.0f;
 	m_lostTimer = 0.0f;
 	m_waitTimer = 0.0f;
+	if (state != enState_Attack) {
+		StopBurst(0.0f);
+	}
 	if (state == enState_Attack) {
 		SoundList::PlayAt(SoundId::EnemyAlert, ALERT_VOLUME, m_position, ALERT_SOUND_RANGE);
-		m_shotTimer = FIRST_SHOT_DELAY;
+		m_shotTimer = FIRST_SHOT_DELAY * m_jitter;
 		m_isAttackMoving = false;
-		m_attackTimer = ATTACK_FIRST_HOLD_TIME;
+		m_attackTimer = ATTACK_FIRST_HOLD_TIME * m_jitter;
+		AlertNeighbors();
 		m_coverPhase = enCoverPhase_None;
 		m_coverSearchTimer = 0.0f;
 	}
@@ -719,7 +846,8 @@ void Soldier::TurnTo(const Vector3& target, float deltaTime)
 void Soldier::TurnToYaw(float targetYaw, float deltaTime)
 {
 	float diff = AngleDiff(m_yaw, targetYaw);
-	float step = TURN_SPEED * deltaTime;
+	float maxSpeed = (m_state == enState_Attack ? COMBAT_TURN_SPEED : TURN_SPEED) * m_jitter;
+	float step = MathUtil::Clamp(fabsf(diff) * TURN_EASE, TURN_MIN_SPEED, maxSpeed) * deltaTime;
 	if (fabsf(diff) <= step) {
 		m_yaw = targetYaw;
 	}
@@ -739,7 +867,20 @@ void Soldier::Shoot()
 		muzzle = GetBonePosition(m_muzzleBoneId);
 	}
 
-	Vector3 direction = GetPlayerAimPosition() - muzzle;
+	Vector3 aim = GetPlayerAimPosition();
+	if (m_missBurst) {
+		Vector3 toAim = aim - muzzle;
+		toAim.y = 0.0f;
+		toAim.Normalize();
+		Vector3 side = { toAim.z, 0.0f, -toAim.x };
+		float sign = Random01() < 0.5f ? -1.0f : 1.0f;
+		aim += side * (sign * (MISS_OFFSET_MIN + Random01() * MISS_OFFSET_RANGE));
+		aim.y -= Random01() * PLAYER_AIM_HEIGHT * 0.6f;
+		if (m_burstLeft <= 1) {
+			m_missBurst = false;
+		}
+	}
+	Vector3 direction = aim - muzzle;
 	direction.Normalize();
 	direction.x += RandomRange(SHOT_SPREAD);
 	direction.y += RandomRange(SHOT_SPREAD);
@@ -766,7 +907,84 @@ void Soldier::OnDamage()
 		return;
 	}
 	m_lastKnownPosition = m_player->GetPosition();
+	if (!m_isSteady) {
+		m_staggerTimer = STAGGER_TIME;
+		m_currentAnimation = enAnimationClip_Num;
+		m_flinch = m_type == enType_Shield ? 1.0f : 0.0f;
+		StopBurst(STAGGER_SHOT_DELAY);
+		m_isAttackMoving = false;
+	}
 	if (m_state == enState_Patrol) {
+		ChangeState(enState_Alert);
+	}
+}
+
+void Soldier::UpdateBurst(float deltaTime, bool canFire)
+{
+	m_shotTimer -= deltaTime;
+	if (m_shotTimer > 0.0f || !canFire) {
+		return;
+	}
+	if (m_burstLeft <= 0) {
+		m_burstLeft = BURST_MIN + rand() % (BURST_RANGE + 1);
+		if (m_type == enType_Shield) {
+			m_burstLeft = 1 + rand() % 2;
+		}
+	}
+	Shoot();
+	m_burstLeft--;
+	if (m_burstLeft > 0) {
+		m_shotTimer = BURST_SHOT_INTERVAL * m_jitter;
+		return;
+	}
+	m_shotTimer = (GetTypeParam(m_type).shotInterval * BURST_PAUSE_RATE + Random01() * BURST_PAUSE_RANDOM) * m_jitter;
+}
+
+void Soldier::StopBurst(float delay)
+{
+	m_burstLeft = 0;
+	if (m_shotTimer < delay) {
+		m_shotTimer = delay;
+	}
+}
+
+void Soldier::AlertNeighbors()
+{
+	Vector3 position = m_lastKnownPosition;
+	QueryGOs<EnemyBase>(ObjectName::ENEMY, [&](EnemyBase* enemy) {
+		Soldier* soldier = dynamic_cast<Soldier*>(enemy);
+		if (soldier == nullptr || soldier == this || soldier->IsDead()) {
+			return true;
+		}
+		Vector3 diff = soldier->m_position - m_position;
+		if (diff.Length() <= NEIGHBOR_ALERT_RANGE) {
+			soldier->ReceiveAlert(position);
+		}
+		return true;
+	});
+}
+
+void Soldier::ReceiveAlert(const Vector3& position)
+{
+	if (m_state != enState_Patrol || m_pendingAlertTimer >= 0.0f) {
+		return;
+	}
+	m_pendingAlertPosition = position;
+	m_pendingAlertTimer = NEIGHBOR_ALERT_DELAY_MIN + Random01() * NEIGHBOR_ALERT_DELAY_RANGE;
+}
+
+void Soldier::UpdatePendingAlert(float deltaTime)
+{
+	if (m_pendingAlertTimer < 0.0f) {
+		return;
+	}
+	m_pendingAlertTimer -= deltaTime;
+	if (m_pendingAlertTimer > 0.0f) {
+		return;
+	}
+	m_pendingAlertTimer = -1.0f;
+	if (m_state == enState_Patrol) {
+		m_lastKnownPosition = m_pendingAlertPosition;
 		ChangeState(enState_Alert);
 	}
 }
@@ -775,6 +993,7 @@ void Soldier::OnDead()
 {
 	m_isMarkVisible = false;
 	m_coverPhase = enCoverPhase_None;
+	StopBurst(0.0f);
 	if (m_type == enType_Shield) {
 		float yawRad = Math::DegToRad(m_yaw);
 		Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
@@ -911,12 +1130,19 @@ void Soldier::UpdateLean(float deltaTime)
 {
 	bool isLeaning = m_coverPhase == enCoverPhase_LeanOut || m_coverPhase == enCoverPhase_LeanShoot;
 	m_lean = MathUtil::Damp(m_lean, isLeaning ? 1.0f : 0.0f, LEAN_BLEND_SPEED, deltaTime);
+	m_flinch = MathUtil::Damp(m_flinch, 0.0f, FLINCH_RECOVER_SPEED, deltaTime);
 	m_rotation.SetRotationDegY(m_yaw);
+	float yawRad = Math::DegToRad(m_yaw);
+	Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
+	if (m_flinch > 0.001f) {
+		Vector3 right = { cosf(yawRad), 0.0f, -sinf(yawRad) };
+		Quaternion pitch;
+		pitch.SetRotation(right, Math::DegToRad(-FLINCH_ANGLE * m_flinch));
+		m_rotation.Multiply(pitch);
+	}
 	if (m_lean < 0.001f) {
 		return;
 	}
-	float yawRad = Math::DegToRad(m_yaw);
-	Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
 	Quaternion roll;
 	roll.SetRotation(forward, Math::DegToRad(-LEAN_ANGLE * m_leanSide * m_lean));
 	m_rotation.Multiply(roll);
