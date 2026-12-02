@@ -59,6 +59,14 @@ public:
 	{
 		return m_retryCount;
 	}
+	int GetPlayerHp() const
+	{
+		return m_playerHp;
+	}
+	void SetPlayerHp(int hp)
+	{
+		m_playerHp = hp;
+	}
 
 	void SetSoldierCount(int stage, int count);
 	bool IsSoldierKilled(int stage, int index) const;
@@ -86,6 +94,7 @@ private:
 	Vector3 m_keyDropPosition = Vector3::Zero;
 	float m_totalTime = 0.0f;
 	int m_retryCount = 0;
+	int m_playerHp = -1;
 	StageRecord m_stages[MAX_STAGES];
 	StageRecord m_entryStage;
 	bool m_entryHasKey = false;

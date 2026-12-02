@@ -12,11 +12,8 @@ namespace
 	const float TPS_DISTANCE = 300.0f;
 	const float TPS_HEIGHT = 50.0f;
 	const float TPS_POP_START = 0.45f;
-	const float TPS_LOOK_UP_MAX_DEGREE = 65.0f;
+	const float TPS_LOOK_UP_MAX_DEGREE = 75.0f;
 	const float TPS_LOOK_DOWN_MAX_DEGREE = 15.0f;
-	const float TPS_LOOK_UP_PULL = 0.4f;
-	const float TPS_LOOK_UP_CAMERA_HEIGHT = -25.0f;
-	const float TPS_LOOK_DOWN_RAISE = 120.0f;
 	const float LOOK_DISTANCE = 100.0f;
 	const float ADS_ZOOM = 1.25f;
 	const float SINK_EYE_HEIGHT = 15.0f;
@@ -100,13 +97,9 @@ void PlayerCamera::CalcThirdPerson(const Player& player, Vector3& position, Vect
 	float progress = player.GetSwitchProgress();
 	Vector3 pivot = player.GetPosition();
 	pivot.y += TPS_TARGET_HEIGHT;
-	float pitch = player.GetDivePitch();
-	float lookUp = MathUtil::Clamp01(pitch / TPS_LOOK_UP_MAX_DEGREE);
-	float lookDown = MathUtil::Clamp01(-pitch / TPS_LOOK_DOWN_MAX_DEGREE);
-	float distance = TPS_DISTANCE * (1.0f - TPS_LOOK_UP_PULL * lookUp);
-	float height = TPS_HEIGHT * (1.0f - lookUp) + TPS_LOOK_UP_CAMERA_HEIGHT * lookUp + TPS_LOOK_DOWN_RAISE * lookDown;
-	Vector3 desired = pivot - player.GetForward() * distance + Vector3::Up * height;
-	target = pivot + Vector3::Up * (tanf(Math::DegToRad(pitch)) * distance);
+	float pitch = MathUtil::Clamp(player.GetDivePitch(), -TPS_LOOK_DOWN_MAX_DEGREE, TPS_LOOK_UP_MAX_DEGREE);
+	Vector3 desired = pivot - player.GetForward() * TPS_DISTANCE + Vector3::Up * TPS_HEIGHT;
+	float fullLength = (desired - pivot).Length();
 	if (player.IsDiving() && player.IsSwitching()) {
 		float rate = (progress - Player::SWITCH_CUT) / (1.0f - Player::SWITCH_CUT);
 		float pull = TPS_POP_START + (1.0f - TPS_POP_START) * (1.0f - (1.0f - rate) * (1.0f - rate));
@@ -117,6 +110,8 @@ void PlayerCamera::CalcThirdPerson(const Player& player, Vector3& position, Vect
 		shake = SWITCH_SHAKE * progress / Player::SWITCH_CUT;
 	}
 	position = ResolveCollision(pivot, desired);
+	float ratio = fullLength > 0.01f ? (position - pivot).Length() / fullLength : 1.0f;
+	target = pivot + Vector3::Up * (tanf(Math::DegToRad(pitch)) * TPS_DISTANCE * ratio);
 }
 
 void PlayerCamera::CalcFirstPerson(const Player& player, Vector3& position, Vector3& target, float& shake)

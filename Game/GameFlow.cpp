@@ -41,6 +41,7 @@ void GameFlow::StartNewGame()
 	m_isKeyDropped = false;
 	m_totalTime = 0.0f;
 	m_retryCount = 0;
+	m_playerHp = -1;
 	for (auto& stage : m_stages) {
 		stage = StageRecord();
 	}
@@ -98,7 +99,7 @@ void GameFlow::ReturnToPreviousStage(float stageTime)
 
 bool GameFlow::CanRetry() const
 {
-	return m_currentStage != BOSS_STAGE;
+	return false;
 }
 
 bool GameFlow::IsBossStage(int stage) const

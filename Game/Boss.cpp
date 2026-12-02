@@ -29,7 +29,7 @@ namespace
 	const Vector3 MUZZLE_FALLBACK_OFFSET = { -8.0f, 175.0f, 88.0f };
 	const Vector3 HAND_FALLBACK_OFFSET = { -22.0f, 150.0f, 38.0f };
 
-	const int MAX_HP = 300;
+	const int MAX_HP = 500;
 	const float CAPSULE_RADIUS = 44.0f;
 	const float CAPSULE_HEIGHT = 150.0f;
 	const float BODY_HEIGHT = 245.0f;
@@ -73,7 +73,7 @@ namespace
 	const float RIFLE_INTERVAL = 0.22f;
 	const float RIFLE_REST_TIME = 1.3f;
 	const float NO_SIGHT_RETRY_TIME = 0.5f;
-	const int SHOT_DAMAGE = 8;
+	const int SHOT_DAMAGE = 15;
 	const float SHOT_SPREAD = 0.045f;
 	const float SHOT_VOLUME = 0.6f;
 	const float SHOT_SOUND_RANGE = 4000.0f;
@@ -90,7 +90,7 @@ namespace
 		{ FLT_MAX, 0.15f },
 	};
 	const float GRENADE_COOLDOWN = 2.0f;
-	const int GRENADE_DAMAGE = 30;
+	const int GRENADE_DAMAGE = 35;
 	const float THROW_ANIMATION_SPEED = 1.6f;
 	const float THROW_RELEASE_TIME = 38.0f / 30.0f / THROW_ANIMATION_SPEED;
 	const float THROW_TIME = 66.0f / 30.0f / THROW_ANIMATION_SPEED;

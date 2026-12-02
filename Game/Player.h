@@ -34,6 +34,10 @@ public:
 	{
 		m_isStartDiving = isStartDiving;
 	}
+	void SetStartHp(int hp)
+	{
+		m_startHp = hp;
+	}
 	const Vector3& GetForward() const
 	{
 		return m_forward;
@@ -56,7 +60,11 @@ public:
 	}
 	bool IsWorldPaused() const
 	{
-		return IsSwitching() && !IsDead();
+		return (IsSwitching() && !IsDead()) || m_isFrozen;
+	}
+	void Freeze()
+	{
+		m_isFrozen = true;
 	}
 	bool IsUnderView() const
 	{
@@ -171,6 +179,7 @@ private:
 	float m_reloadTimer = 0.0f;
 	bool m_isGunVisible = true;
 	int m_hp = 1;
+	int m_startHp = -1;
 	float m_invincibleTimer = 0.0f;
 	bool m_isMoving = false;
 	bool m_isShot = false;
@@ -198,6 +207,7 @@ private:
 	bool m_isStartDiving = false;
 	float m_lean = 0.0f;
 	float m_divePitch = 0.0f;
+	bool m_isFrozen = false;
 	Vector3 m_leanOffset = Vector3::Zero;
 
 };

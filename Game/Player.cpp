@@ -28,7 +28,7 @@ namespace
 	const float YAW_SPEED = 90.0f;
 	const float PITCH_SPEED = 60.0f;
 	const float PITCH_LIMIT = 80.0f;
-	const float DIVE_PITCH_UP_LIMIT = 65.0f;
+	const float DIVE_PITCH_UP_LIMIT = 75.0f;
 	const float DIVE_PITCH_DOWN_LIMIT = 15.0f;
 	const float STICK_DEADZONE = 0.15f;
 	const float CAMERA_BLEND_TIME = 1.6f;
@@ -120,7 +120,7 @@ bool Player::Start()
 		m_cameraBlend = 1.0f;
 	}
 	m_ammo = MAX_AMMO;
-	m_hp = MAX_HP;
+	m_hp = m_startHp > 0 ? min(m_startHp, MAX_HP) : MAX_HP;
 	m_yaw = START_YAW;
 	m_lastYaw = START_YAW;
 	UpdateAxes();
@@ -138,6 +138,9 @@ bool Player::Start()
 
 void Player::Update()
 {
+	if (m_isFrozen) {
+		return;
+	}
 	UpdateDamage();
 	if (!IsDead()) {
 		UpdateState();
@@ -727,7 +730,7 @@ void Player::Render(RenderContext& rc)
 	if (m_isMoundVisible) {
 		m_moundModel.Draw(rc);
 	}
-	if (m_isGunVisible) {
+	if (m_isGunVisible && !m_isFrozen) {
 		m_gunModel.Draw(rc);
 	}
 	m_sandSplash.Draw(rc);
