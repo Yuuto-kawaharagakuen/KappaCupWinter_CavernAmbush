@@ -91,7 +91,7 @@ namespace
 	const float EYE_HEIGHT = 165.0f;
 	const float PLAYER_AIM_HEIGHT = 145.0f;
 	const float SIGHT_RANGE = 1600.0f;
-	const float SIGHT_HALF_ANGLE = 55.0f;
+	const float SIGHT_HALF_ANGLE = 85.0f;
 	const float SIGHT_RAY_MARGIN = 50.0f;
 	const float SIGHT_RAY_START_MARGIN = 10.0f;
 	const int SIGHT_RAY_RETRY_NUM = 4;
@@ -128,7 +128,9 @@ namespace
 	const float STEP_SOUND_RANGE = 1600.0f;
 	const float SHOT_FACING_ANGLE = 20.0f;
 	const float SHOT_SPREAD = 0.035f;
-	const int SHOT_DAMAGE = 7;
+	const int SHOT_DAMAGE = 10;
+	const int SHIELD_SHOT_DAMAGE = 12;
+	const int CAPTAIN_SHOT_DAMAGE = 15;
 	const int BURST_MIN = 2;
 	const int BURST_RANGE = 2;
 	const float BURST_SHOT_INTERVAL = 0.13f;
@@ -141,6 +143,21 @@ namespace
 	const float FLINCH_RECOVER_SPEED = 7.0f;
 	const float STAGGER_SHOT_DELAY = 0.35f;
 	const float STEADY_RATE = 0.35f;
+	const float CROUCH_EYE_HEIGHT = 110.0f;
+	const float CROUCH_MUZZLE_HEIGHT = 92.0f;
+	const float DIVE_SHOOT_TIME_MIN = 0.6f;
+	const float DIVE_SHOOT_TIME_RANGE = 0.5f;
+	const float DIVE_SHOOT_TRACK_TIME = 0.5f;
+	const float RUSH_SPEED = 380.0f;
+	const float RUSH_STOP_MIN = 260.0f;
+	const float RUSH_STOP_RANGE = 140.0f;
+	const float RUSH_PUSH_STOP = 140.0f;
+	const float RUSH_CHECK_INTERVAL = 0.5f;
+	const float RUSH_CHECK_DISTANCE = 250.0f;
+	const float MOVING_SHOT_SPREAD = 0.07f;
+	const float RUSHER_LOST_TIME = 1.2f;
+	const float CAUTIOUS_LOST_TIME = 6.0f;
+	const float AMBUSHER_LOST_TIME = 4.0f;
 	const float MUZZLE_HEIGHT = 152.0f;
 	const float MUZZLE_FORWARD = 62.0f;
 	const float MUZZLE_RIGHT = -6.0f;
@@ -178,9 +195,9 @@ namespace
 		float attackMoveSpeed;
 	};
 	const TypeParam TYPE_PARAMS[] = {
-		{ 50, 1.0f, 1.1f, 700.0f, 150.0f, 150.0f, 220.0f },
-		{ 70, 1.0f, 1.5f, 380.0f, 40.0f, 60.0f, 150.0f },
-		{ 120, 1.12f, 0.9f, 650.0f, 150.0f, 150.0f, 220.0f },
+		{ 75, 1.0f, 1.1f, 700.0f, 150.0f, 150.0f, 220.0f },
+		{ 150, 1.0f, 1.5f, 380.0f, 40.0f, 60.0f, 150.0f },
+		{ 250, 1.12f, 0.9f, 650.0f, 150.0f, 150.0f, 220.0f },
 	};
 
 	const char* const SHIELD_MODEL_PATH = "Assets/modelData/Prop_RiotShield.tkm";
@@ -268,6 +285,24 @@ void Soldier::OnStart()
 	m_jitter = 1.0f + RandomRange(JITTER);
 	m_reactionTime = REACTION_TIME_MIN + Random01() * REACTION_TIME_RANGE;
 	m_isSteady = m_type == enType_Captain || Random01() < STEADY_RATE;
+	if (m_type != enType_Normal) {
+		m_personality = enPersonality_Rifleman;
+	}
+	switch (m_personality) {
+	case enPersonality_Rusher:
+		m_isSteady = true;
+		m_reactionTime = 0.12f + Random01() * 0.15f;
+		break;
+	case enPersonality_Cautious:
+		m_reactionTime = 0.5f + Random01() * 0.3f;
+		break;
+	case enPersonality_Ambusher:
+		m_reactionTime = 0.1f + Random01() * 0.1f;
+		break;
+	default:
+		break;
+	}
+	m_rushStop = RUSH_STOP_MIN + Random01() * RUSH_STOP_RANGE;
 	m_waitTimer = Random01() * PATROL_WAIT_TIME;
 	m_muzzleBoneId = m_model.FindBoneID(MUZZLE_BONE);
 	if (isShield) {
@@ -299,7 +334,11 @@ void Soldier::UpdateAlive()
 	if (m_wasPlayerUnderground && !isPlayerUnderground) {
 		m_missBurst = true;
 	}
+	if (!m_wasPlayerUnderground && isPlayerUnderground && m_state == enState_Attack && m_lostTimer < DIVE_SHOOT_TRACK_TIME) {
+		m_diveShootTimer = DIVE_SHOOT_TIME_MIN + Random01() * DIVE_SHOOT_TIME_RANGE;
+	}
 	m_wasPlayerUnderground = isPlayerUnderground;
+	m_isCrouching = false;
 	UpdatePendingAlert(deltaTime);
 
 	if (m_staggerTimer > 0.0f) {
@@ -351,6 +390,9 @@ void Soldier::UpdateAnimation()
 	}
 	else if (isMoving) {
 		next = ChooseMoveClip(speed, animationSpeed, stepInterval);
+	}
+	else if (m_isCrouching && !isShield) {
+		next = enAnimationClip_CrouchAim;
 	}
 	else if (m_state == enState_Alert) {
 		next = enAnimationClip_Look;
@@ -506,6 +548,10 @@ void Soldier::UpdatePatrol(float deltaTime)
 		ChangeState(enState_Alert);
 		return;
 	}
+	if (m_personality == enPersonality_Ambusher) {
+		m_isCrouching = true;
+		return;
+	}
 	float walkSpeed = WALK_SPEED * m_jitter;
 
 	if (m_patrolPoints.empty()) {
@@ -543,12 +589,22 @@ void Soldier::UpdateAlert(float deltaTime)
 			ChangeState(enState_Attack);
 			return;
 		}
-		ApproachLookingAround(m_lastKnownPosition, deltaTime);
+		if (m_personality == enPersonality_Ambusher) {
+			m_isCrouching = true;
+			TurnTo(m_lastKnownPosition, deltaTime);
+		}
+		else {
+			ApproachLookingAround(m_lastKnownPosition, deltaTime);
+		}
 		return;
 	}
 	m_suspicion = MathUtil::Clamp(m_suspicion - SUSPICION_DECAY * deltaTime, 0.0f, SUSPICION_TIME);
 
-	if (!MoveTo(m_lastKnownPosition, ALERT_SPEED)) {
+	float searchSpeed = m_personality == enPersonality_Cautious ? WALK_SPEED * m_jitter : ALERT_SPEED * m_jitter;
+	if (m_personality == enPersonality_Ambusher) {
+		m_isCrouching = true;
+	}
+	else if (!MoveTo(m_lastKnownPosition, searchSpeed)) {
 		TurnTo(m_lastKnownPosition, deltaTime);
 		return;
 	}
@@ -583,17 +639,94 @@ void Soldier::UpdateAttack(float deltaTime)
 	}
 	else {
 		m_lostTimer += deltaTime;
-		if (m_lostTimer >= LOST_TIME) {
+		if (m_lostTimer >= GetLostTime()) {
 			ChangeState(enState_Alert);
 			return;
 		}
 	}
 
-	if (m_type == enType_Captain) {
-		UpdateCaptainAttack(deltaTime, isTracking);
+	if (m_diveShootTimer > 0.0f) {
+		UpdateDiveShoot(deltaTime);
+		return;
+	}
+	if (m_type == enType_Captain || m_personality == enPersonality_Cautious) {
+		UpdateCoverAttack(deltaTime, isTracking);
+		return;
+	}
+	if (m_personality == enPersonality_Rusher) {
+		UpdateRushAttack(deltaTime, isTracking);
+		return;
+	}
+	if (m_personality == enPersonality_Ambusher) {
+		UpdateAmbushAttack(deltaTime, isTracking);
 		return;
 	}
 	UpdateAttackStrafe(deltaTime, isTracking);
+}
+
+float Soldier::GetLostTime() const
+{
+	switch (m_personality) {
+	case enPersonality_Rusher:
+		return RUSHER_LOST_TIME;
+	case enPersonality_Cautious:
+		return CAUTIOUS_LOST_TIME;
+	case enPersonality_Ambusher:
+		return AMBUSHER_LOST_TIME;
+	default:
+		return LOST_TIME;
+	}
+}
+
+bool Soldier::IsPlayerVulnerable() const
+{
+	return m_player->IsReloading() || m_player->GetAmmo() == 0 || m_player->IsUnderground();
+}
+
+void Soldier::UpdateDiveShoot(float deltaTime)
+{
+	m_diveShootTimer -= deltaTime;
+	TurnTo(m_lastKnownPosition, deltaTime);
+	m_isCrouching = m_personality == enPersonality_Ambusher;
+	float targetYaw = MathUtil::YawFromDirection(m_lastKnownPosition - m_position);
+	UpdateBurst(deltaTime, fabsf(AngleDiff(m_yaw, targetYaw)) <= SHOT_FACING_ANGLE);
+}
+
+void Soldier::UpdateRushAttack(float deltaTime, bool isTracking)
+{
+	TurnTo(m_lastKnownPosition, deltaTime);
+	Vector3 toTarget = m_lastKnownPosition - m_position;
+	toTarget.y = 0.0f;
+	float distance = toTarget.Length();
+	float stopDistance = IsPlayerVulnerable() ? RUSH_PUSH_STOP : m_rushStop;
+	if (distance > stopDistance) {
+		m_rushCheckTimer -= deltaTime;
+		if (m_rushCheckTimer <= 0.0f) {
+			m_rushCheckTimer = RUSH_CHECK_INTERVAL;
+			toTarget.Normalize();
+			Vector3 floor;
+			m_canRush = IsReachable(m_position + toTarget * min(distance - stopDistance, RUSH_CHECK_DISTANCE), floor);
+		}
+		if (!m_canRush) {
+			UpdateAttackStrafe(deltaTime, isTracking);
+			return;
+		}
+		StepTo(m_lastKnownPosition, RUSH_SPEED * m_jitter);
+	}
+	if (isTracking) {
+		float targetYaw = MathUtil::YawFromDirection(m_lastKnownPosition - m_position);
+		UpdateBurst(deltaTime, fabsf(AngleDiff(m_yaw, targetYaw)) <= SHOT_FACING_ANGLE);
+	}
+}
+
+void Soldier::UpdateAmbushAttack(float deltaTime, bool isTracking)
+{
+	TurnTo(m_lastKnownPosition, deltaTime);
+	m_isCrouching = true;
+	if (isTracking) {
+		float targetYaw = MathUtil::YawFromDirection(m_lastKnownPosition - m_position);
+		UpdateBurst(deltaTime, fabsf(AngleDiff(m_yaw, targetYaw)) <= SHOT_FACING_ANGLE);
+	}
 }
 
 void Soldier::UpdateAttackStrafe(float deltaTime, bool isTracking)
@@ -714,7 +847,9 @@ void Soldier::ChangeState(EnState state)
 Vector3 Soldier::GetEyePosition() const
 {
 	Vector3 eye = m_position;
-	eye.y += EYE_HEIGHT;
+	bool isCrouched = m_personality == enPersonality_Ambusher
+		|| (m_personality == enPersonality_Cautious && m_coverPhase == enCoverPhase_Hide);
+	eye.y += isCrouched ? CROUCH_EYE_HEIGHT : EYE_HEIGHT;
 	return eye;
 }
 
@@ -863,11 +998,18 @@ void Soldier::Shoot()
 	Vector3 right = { cosf(yawRad), 0.0f, -sinf(yawRad) };
 	Vector3 muzzle = m_position + forward * MUZZLE_FORWARD + right * MUZZLE_RIGHT;
 	muzzle.y += MUZZLE_HEIGHT;
+	if (m_isCrouching) {
+		muzzle.y += CROUCH_MUZZLE_HEIGHT - MUZZLE_HEIGHT;
+	}
 	if (m_muzzleBoneId >= 0) {
 		muzzle = GetBonePosition(m_muzzleBoneId);
 	}
 
 	Vector3 aim = GetPlayerAimPosition();
+	if (m_player->IsUnderground()) {
+		aim = m_lastKnownPosition;
+		aim.y += DIVING_AIM_HEIGHT;
+	}
 	if (m_missBurst) {
 		Vector3 toAim = aim - muzzle;
 		toAim.y = 0.0f;
@@ -882,18 +1024,23 @@ void Soldier::Shoot()
 	}
 	Vector3 direction = aim - muzzle;
 	direction.Normalize();
-	direction.x += RandomRange(SHOT_SPREAD);
-	direction.y += RandomRange(SHOT_SPREAD);
-	direction.z += RandomRange(SHOT_SPREAD);
+	bool isMoving = m_moveSpeed.x * m_moveSpeed.x + m_moveSpeed.z * m_moveSpeed.z > WALK_ANIMATION_THRESHOLD * WALK_ANIMATION_THRESHOLD;
+	float spread = isMoving ? MOVING_SHOT_SPREAD : SHOT_SPREAD;
+	direction.x += RandomRange(spread);
+	direction.y += RandomRange(spread);
+	direction.z += RandomRange(spread);
 	direction.Normalize();
 
-	m_model.PlayAnimation(enAnimationClip_Shoot, SHOOT_BLEND_TIME);
-	m_model.SetAnimationSpeed(1.0f);
-	m_currentAnimation = enAnimationClip_Shoot;
-	m_isShooting = true;
+	if (!isMoving && !m_isCrouching) {
+		m_model.PlayAnimation(enAnimationClip_Shoot, SHOOT_BLEND_TIME);
+		m_model.SetAnimationSpeed(1.0f);
+		m_currentAnimation = enAnimationClip_Shoot;
+		m_isShooting = true;
+	}
 
 	EnemyBullet* bullet = NewGO<EnemyBullet>(0, ObjectName::ENEMY_BULLET);
-	bullet->Init(muzzle, direction, SHOT_DAMAGE);
+	int damage = m_type == enType_Shield ? SHIELD_SHOT_DAMAGE : (m_type == enType_Captain ? CAPTAIN_SHOT_DAMAGE : SHOT_DAMAGE);
+	bullet->Init(muzzle, direction, damage);
 	EffectManager* effect = EffectManager::Get();
 	if (effect != nullptr) {
 		effect->PlayMuzzleFlash(muzzle, direction, ENEMY_FLASH_SCALE);
@@ -907,6 +1054,10 @@ void Soldier::OnDamage()
 		return;
 	}
 	m_lastKnownPosition = m_player->GetPosition();
+	if (m_personality == enPersonality_Cautious && m_coverPhase != enCoverPhase_None && m_coverPhase != enCoverPhase_Move) {
+		m_coverPhase = enCoverPhase_None;
+		m_coverSearchTimer = 0.0f;
+	}
 	if (!m_isSteady) {
 		m_staggerTimer = STAGGER_TIME;
 		m_currentAnimation = enAnimationClip_Num;
@@ -1240,9 +1391,12 @@ bool Soldier::FindCover()
 	return isFound;
 }
 
-void Soldier::UpdateCaptainAttack(float deltaTime, bool isTracking)
+void Soldier::UpdateCoverAttack(float deltaTime, bool isTracking)
 {
-	UpdateCaptainGrenade(deltaTime);
+	bool isCautious = m_personality == enPersonality_Cautious;
+	if (m_type == enType_Captain) {
+		UpdateCaptainGrenade(deltaTime);
+	}
 	m_coverSearchTimer -= deltaTime;
 	switch (m_coverPhase) {
 	case enCoverPhase_None:
@@ -1252,22 +1406,29 @@ void Soldier::UpdateCaptainAttack(float deltaTime, bool isTracking)
 				m_coverPhase = enCoverPhase_Move;
 				m_coverTimer = COVER_MOVE_TIMEOUT;
 				m_isAttackMoving = false;
+				StopBurst(0.0f);
 				break;
 			}
 		}
-		UpdateAttackStrafe(deltaTime, isTracking);
+		if (isCautious) {
+			UpdateAmbushAttack(deltaTime, isTracking);
+		}
+		else {
+			UpdateAttackStrafe(deltaTime, isTracking);
+		}
 		break;
 	case enCoverPhase_Move:
 		m_coverTimer -= deltaTime;
-		if (MoveTo(m_coverPosition, GetTypeParam(m_type).attackMoveSpeed) || m_coverTimer <= 0.0f) {
+		if (MoveTo(m_coverPosition, RUSH_SPEED * m_jitter) || m_coverTimer <= 0.0f) {
 			m_coverPhase = enCoverPhase_Hide;
-			m_coverTimer = COVER_HIDE_TIME_MIN + Random01() * COVER_HIDE_TIME_RANGE;
+			m_coverTimer = (COVER_HIDE_TIME_MIN + Random01() * COVER_HIDE_TIME_RANGE) * (isCautious ? 1.5f : 1.0f);
 		}
 		else {
 			TurnTo(m_coverPosition, deltaTime);
 		}
 		break;
 	case enCoverPhase_Hide:
+		m_isCrouching = isCautious;
 		TurnTo(m_lastKnownPosition, deltaTime);
 		if (CanSeePlayer()) {
 			m_coverPhase = enCoverPhase_None;

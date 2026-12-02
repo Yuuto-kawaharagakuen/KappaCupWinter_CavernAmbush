@@ -568,6 +568,16 @@
 	format "bones:% clips written\n" bonesList.count to:g_swatReport
 
 	body.name = "SwatSoldier"
+	if not g_isShieldVariant then
+	(
+		sliderTime = 0
+		local rHandNode = getNodeByName "mixamorig:RightHand"
+		local rifleMuzzleLocal = (gunBarrel + (normalize gunDir) * 4.0) * (inverse rest[findBone "mixamorig:RightHand"])
+		local muzzlePoint = Point name:"SoldierMuzzle" size:5
+		muzzlePoint.transform = (transMatrix rifleMuzzleLocal) * (at time 0 rHandNode.transform)
+		muzzlePoint.parent = rHandNode
+		for t in #(500, 1200, 1300) do format "rifle muzzle t:% pos:%\n" t (at time t muzzlePoint.transform.translationPart) to:g_swatReport
+	)
 	if g_isShieldVariant then
 	(
 		body.name = "SwatShield"

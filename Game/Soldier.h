@@ -18,6 +18,13 @@ public:
 		enType_Shield,
 		enType_Captain,
 	};
+	enum EnPersonality
+	{
+		enPersonality_Rifleman,
+		enPersonality_Cautious,
+		enPersonality_Rusher,
+		enPersonality_Ambusher,
+	};
 
 	Soldier();
 	~Soldier();
@@ -33,6 +40,10 @@ public:
 	EnType GetType() const
 	{
 		return m_type;
+	}
+	void SetPersonality(EnPersonality personality)
+	{
+		m_personality = personality;
 	}
 	void AddPatrolPoint(const Vector3& point)
 	{
@@ -88,7 +99,12 @@ private:
 	void UpdateAlert(float deltaTime);
 	void UpdateAttack(float deltaTime);
 	void UpdateAttackStrafe(float deltaTime, bool isTracking);
-	void UpdateCaptainAttack(float deltaTime, bool isTracking);
+	void UpdateCoverAttack(float deltaTime, bool isTracking);
+	void UpdateRushAttack(float deltaTime, bool isTracking);
+	void UpdateAmbushAttack(float deltaTime, bool isTracking);
+	void UpdateDiveShoot(float deltaTime);
+	float GetLostTime() const;
+	bool IsPlayerVulnerable() const;
 	void UpdateCaptainGrenade(float deltaTime);
 	void ThrowGrenade(const Vector3& target);
 	bool FindCover();
@@ -155,6 +171,12 @@ private:
 	int m_burstLeft = 0;
 	bool m_missBurst = false;
 	bool m_isSteady = false;
+	EnPersonality m_personality = enPersonality_Rifleman;
+	bool m_isCrouching = false;
+	float m_diveShootTimer = 0.0f;
+	float m_rushCheckTimer = 0.0f;
+	bool m_canRush = true;
+	float m_rushStop = 300.0f;
 	float m_staggerTimer = 0.0f;
 	float m_flinch = 0.0f;
 	bool m_wasPlayerUnderground = false;
