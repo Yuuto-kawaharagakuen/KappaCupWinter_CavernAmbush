@@ -38,6 +38,7 @@
   - ボス部屋での1対1では、前半はジェットパックで空中から攻撃し、HPが半分になるとジェットパックが不調・故障するムービーを入れて、そこから地上戦にする（ステージ1に仮置きしている間は入れない）
   - ボスの大きさは雑魚兵より一回り大きい（`Boss.cpp` の `MODEL_SCALE` 1.25）
 - 敵: 雑魚兵 / 盾持ち兵（正面からの弾を無効化）/ 隊長 / ボス（賊のボス。賞金首ではない）
+  - 敵を人らしくする作業（2026-12-02〜。調査・コード読み・批評の3つのエージェントで決めた計画）: 第1段階＝体の動き（前を向いたまま StepTo で横へ動く、戦闘中の振り向き 540°/秒で目標に近いほどゆるめる、撃つ向きの許容 20°、動いたり撃たれたりしたら撃つアニメーションを切る、戦闘中に動くときは構えたまま歩く AimWalk、兵ごとに数値を ±15% ずらす m_jitter・反応 0.25〜0.7 秒 m_reactionTime、2〜3発の連射 UpdateBurst（1発7ダメージ。盾持ちは1〜2発）、浮上した直後の最初の連射はわざと横と下へ外す m_missBurst（見つけた直後は外さない。同時に撃つ人数も制限しない。どちらも笠井の判断）、見つけたら1200以内の仲間が0.3〜0.8秒後に警戒 AlertNeighbors、撃たれると0.35秒よろけて後ろへ傾く m_staggerTimer・m_flinch（隊長と、約35%の兵はよろけない m_isSteady）、警戒中の見回しはランダムな向きへ振り向く）→ 第2段階＝潜った場所の捜索と型（慎重な兵・突撃兵・待ち伏せ兵・盾持ち）→ 第3段階＝頭の上の文字の掛け声・仲間が倒れたときの反応。外した案: 本格的な経路探索・回り込み兵・上半身と下半身で別のアニメーション・声の掛け声・倒れ方の種類。走る・横歩き・後ずさり・よろけ・しゃがみは Mixamo から取る予定（笠井が Documents\Swat\SWAT+Operator.fbx を Mixamo に上げて落とす。盾持ち兵は Mixamo を使わない）
   - 敵は4種類とも入れる（3種類以上がBランクの条件）
 - HPが0でゲームオーバー、ボス撃破でクリア
 
@@ -72,7 +73,7 @@
 ## 撮影モード（Claude がゲームの画面を見る）
 - `Game\x64\Debug\Game.exe -capture <対象>` を作業フォルダ `Game` で起動すると、タイトルの代わりに `CaptureScene` が始まり、ステージ1の2つ目のランプの近くに対象を立て、ポーズ（構え・撃つ・歩き・待機）×向き（正面・右前・左横・右横・後ろ・真上）の24枚を `Game\Capture\<対象>\NN_<ポーズ>_<向き>.bmp` に保存して自分で終了する（約30秒。`.gitignore` 済み）。対象は `shield`（盾持ち兵）・`soldier`・`captain`。ほかに `title`（ふつうにタイトルを動かし、3・8・13・18・23・28秒で撮る）と `fade`（「移動中...」の暗転を撮る）。見やすいよう白っぽい補助光を1つ足している
   - 画面は `PrintWindow`（PW_RENDERFULLCONTENT）でウィンドウから取るので、ほかのウィンドウが重なっていても撮れる
-  - アニメーションは各ポーズの決めた時間まで流して止めてから撮る（`BuildShots` の表で増やせる。歩きは2コマ `walk`・`walkb`。全部で30枚）
+  - アニメーションは各ポーズの決めた時間まで流して止めてから撮る（`BuildShots` の表で増やせる。歩きは2コマ `walk`・`walkb`、構えたまま歩く `aimwalk`。全部で36枚）
   - 一覧の画像はスクラッチの `CropSheet.ps1`（真ん中を切り出して並べる）か `tools\video\MakeContactSheet.ps1` で作って Read で見る
   - 向きの名前は、キャラクターの向き（+Z）を基準にカメラの角度で付けている。ゲームのモデルは右手が -X 側にあるので、`left`（角度270）が右手の側から見た絵になる
 - 笠井が遊んでいる画面をそのまま見たいときは、コンピューター操作（computer-use）のスクリーンショットも使える
@@ -117,7 +118,8 @@
 - ステージ2とボス部屋の小物の配置: 各スクリプトの `propClusters`（`StageCommon.ms` の `addPropClusters`。書き方はステージ1と同じ）。ランプから一番近い小物までの距離と、各まとまりの `caveSDF`（0 以下は洞窟の外）が report に出る
 - 敵（SWAT）: 元データは `Documents\Swat`（CGTrader、Mixamo の骨）。`MakeSwat.ms` で `Swat.max` を作る（銃を右手に合体・頂点を18%に削減・待機/歩き/撃つ/倒れる/見回す/構えのキーを打つ）。テクスチャは `MaxData\textures\swat\` から 1K の DDS にする（敵は数が多いので軽さ優先）
   - `ExportTkm.ms -mxsString file:Swat.max -mxsString names:SwatSoldier -mxsString flat:true`（頂点の多いモデルは flat:true にする。false だと読み込み時の法線スムージングで Debug がほぼ止まる）
-  - `ExportTka.ms -mxsString file:Swat.max -mxsString root:SWAT -mxsString clips:Swat_Idle:0:59,Swat_Walk:100:131,Swat_Shoot:200:209,Swat_Death:300:347,Swat_Look:400:489,Swat_Aim:500:529` → `Game\Assets\animData\`（構え・撃つは IK で両手を銃に合わせている）
+  - `ExportTka.ms -mxsString file:Swat.max -mxsString root:SWAT -mxsString clips:Swat_Idle:0:59,Swat_Walk:100:131,Swat_Shoot:200:209,Swat_Death:300:347,Swat_Look:400:489,Swat_Aim:500:529,Swat_AimWalk:600:631` → `Game\Assets\animData\`（構え・撃つ・構えたまま歩く `AimWalk` は IK で両手を銃に合わせている。盾持ち兵も同じフレームで `SwatShield_AimWalk`）
+  - Mixamo の動き（2026-12-02）: 笠井が SWAT+Operator.fbx を Mixamo に上げて、Without Skin・30fps・移動する物は In Place で `Downloads` に落とした7本（`Rifle Run`・`Backwards Rifle Walk`・`Strafe Left`・`Strafe Right`・`Hit Reaction (1)`・`Rifle Aiming Idle (1)`・`Idle Crouching Aiming`。`Strafe Right (1)`・`Strafing` は In Place でないので使わない。`Crouch Rapid Fire` は名前と違って立った姿勢）。`MakeSwat.ms` の最初（`g_mixClips`、雑魚兵のときだけ）で各 FBX を読み、骨ごとに親からの相対の行列をコマごとに覚えておき、SWAT を作ったあと 700・800・…1300 フレームからキーを打つ。SWAT の骨は全体が100倍（単位がメートル）なので、Mixamo の位置は100分の1、腰だけはワールドの行列を100倍にする（そのまま写すと体が細い線のように崩れた）。左手は右手との位置関係（取り込んだときの姿勢）を IK で保って銃の先を握る。構える動き（横歩き・よろけ・構え・しゃがみ）は Mixamo の手の向きだと銃口が20〜40°上を向くので、最初のコマで銃が水平になる回転を右手に足す（`handFix`）。書き出しは `Swat_Run:700:719,Swat_Back:800:837,Swat_StrafeL:900:930,Swat_StrafeR:1000:1042,Swat_Hit:1100:1120,Swat_AimIdle:1200:1292,Swat_CrouchAim:1300:1362`（ループの物は最後のコマを除く）。ゲームでは戦闘中に動く向きで 走る（前・速さ250以上）／構えて歩く／後ずさり／横歩き を選び（`Soldier::ChooseMoveClip`、再生速度は速さ÷アニメの本来の速さ）、警戒中の移動は走る（速さ300）、戦闘中に止まったら構え（`AimIdle`）、撃たれたらよろけ（`Hit`）。盾持ち兵は Mixamo を使わず、同じ番号に今の歩き・構えを割り当てる
   - 盾持ち兵（2026-12-01、プレイ確認待ち）: `MakeSwat.ms -mxsString variant:shield` で `SwatShield.max`（同じ SWAT の体。ライフルの代わりに OpenGameArt の CC0 のピストル `Downloads\OpenGameArt\Pistol\FBX\Pistol_Frame.fbx` を右手に結合。ライフルの握りと同じ向きで拳の中に置く）。テクスチャは `tools\MakeShieldSoldierTextures.ps1` が SWAT の黒い服とヘルメットを砂色に塗り替えた `SwatS_Body/HeadGear_Color` とピストルの `SwatS_Pistol_Color/Normal` を作る（1K の DDS）。全部のアニメーション（倒れる以外）で、左手は体の前で盾を構える（屈んだ姿勢は歩きが不自然になったので外した。体は雑魚兵と同じ立ち姿）。右手は構え・撃つで盾の右から片手で突き出し（撃つと手首が跳ねる `g_kickAngle`）、待機・歩き・見回すでは下げて持つ。左手の子に盾を付ける位置 `ShieldMount`（盾の底面の中心。構えのフレーム 500 の左の手のひら（手首と中指の付け根の中間）に、裏の取っ手（盾の中で [0, 8.4, 53]）が来るように置く。盾の位置は左手首の目標 `lHoldT` で決まり、冒頭の `shieldHandForward`（肩から前へ26）・`shieldHandDrop`（肩から下へ17）で動かす。歩幅は `g_shieldStride`（今は雑魚兵と同じ1.0）。スクリプトの最後で、膝・すね・もも・足・胸・頭・腕と盾の裏の面との距離を全フレームで調べ、めり込むと report に `HIT` が出る（今は最小 8.3 で、めり込みなし）。盾の下端は床から約71で、膝は盾の下に入る。のぞき窓は目の高さ。外した案: 盾を手首のすぐ前（約10）に置く（手と膝が突き抜けた）、盾だけ前に出す（取っ手が手から離れた）、盾を低く持って体から53離す（膝は避けられるが、突き出して持っているように見えた））、右手の子に銃口 `SoldierMuzzle` の Point を置き、ゲームはその骨の位置に盾を置き（向きは兵士の向き）、弾を出す（`Soldier::GetBonePosition`）。書き出しは `names:SwatShield flat:true` と `clips:SwatShield_Idle:0:59,...`（名前の頭が `SwatShield_` なだけで、フレームは雑魚兵と同じ）
   - ProOptimizer などモディファイアのボタン操作は、バッチでも `select` → `max modify mode` → `modPanel.setCurrentObject` してからなら動く
 - ボス: 元データは `Downloads\Tactical_Soldier_02.Fbx(1).fbx`（CGTrader、Character Creator の人物。テクスチャは同じ場所の `.fbm`）
