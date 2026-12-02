@@ -1,4 +1,30 @@
 ﻿(
+	global g_isShieldVariant = ((maxOps.mxsCmdLineArgs)[#variant] == "shield")
+	global g_mixClips = #()
+	if not g_isShieldVariant then
+	(
+		local mixDir = (systemTools.getEnvVariable "USERPROFILE") + "\\Downloads\\"
+		local mixDefs = #(#("Rifle Run.fbx", 700, false), #("Backwards Rifle Walk.fbx", 800, false), #("Strafe Left.fbx", 900, true), #("Strafe Right.fbx", 1000, true), #("Hit Reaction (1).fbx", 1100, true), #("Rifle Aiming Idle (1).fbx", 1200, true), #("Idle Crouching Aiming.fbx", 1300, true))
+		for d in mixDefs do
+		(
+			resetMaxFile #noPrompt
+			units.SystemType = #Centimeters
+			frameRate = 30
+			FBXImporterSetParam "Animation" true
+			FBXImporterSetParam "Skin" true
+			importFile (mixDir + d[1]) #noPrompt using:FBXIMP
+			local mixHips = getNodeByName "mixamorig:Hips"
+			local range = getTimeRange mixHips.controller #children
+			local mixBones = for o in objects where matchPattern o.name pattern:"mixamorig:*" collect o
+			local frames = #()
+			for t = range.start to range.end do
+			(
+				append frames (for b in mixBones collect (at time t (if b.parent == undefined then b.transform else b.transform * (inverse b.parent.transform))))
+			)
+			append g_mixClips #(d[2], for b in mixBones collect b.name, frames, d[1], d[3])
+		)
+	)
+
 	resetMaxFile #noPrompt
 	units.SystemType = #Centimeters
 	units.DisplayType = #Metric
@@ -11,7 +37,6 @@
 	local texDir = projDir + "MaxData\\textures\\swat\\"
 	local outFile = projDir + "MaxData\\Swat.max"
 	local fxFile = "C:\\my\\02_Git\\01_k2Engine\\GameTemplate\\tools\\3dsMaxShader\\k2EngineShader.fx"
-	global g_isShieldVariant = ((maxOps.mxsCmdLineArgs)[#variant] == "shield")
 	global g_shieldStride = 1.0
 	local shieldHandForward = 26.0
 	local shieldHandDrop = 17.0
@@ -334,7 +359,7 @@
 				"mixamorig:Hips": pz = 0.4 * sin ph
 			)
 		)
-		else if clip == #walk then
+		else if clip == #walk or clip == #aimwalk then
 		(
 			local ph = 360.0 * t / 32.0
 			local stride = if ::g_isShieldVariant then ::g_shieldStride else 1.0
@@ -402,8 +427,8 @@
 	)
 	global g_boneOffset = boneOffset
 
-	local clips = #(#(#idle, 0, 59), #(#walk, 100, 131), #(#shoot, 200, 209), #(#death, 300, 347), #(#look, 400, 489), #(#aim, 500, 529))
-	animationRange = interval 0 540
+	local clips = #(#(#idle, 0, 59), #(#walk, 100, 131), #(#shoot, 200, 209), #(#death, 300, 347), #(#look, 400, 489), #(#aim, 500, 529), #(#aimwalk, 600, 631))
+	animationRange = interval 0 (if g_mixClips.count > 0 then 1400 else 640)
 	with animate on
 	(
 		for c in clips do
@@ -411,7 +436,7 @@
 			for f = c[2] to c[3] do
 			(
 				local world = #()
-				local isAim = (c[1] == #aim or c[1] == #shoot)
+				local isAim = (c[1] == #aim or c[1] == #shoot or c[1] == #aimwalk)
 				local overrides = #()
 				for i = 1 to bonesList.count do
 				(
@@ -469,6 +494,77 @@
 			)
 		)
 	)
+	if g_mixClips.count > 0 then
+	(
+		local rHandIdx = findBone "mixamorig:RightHand"
+		local lArmIdx = findBone "mixamorig:LeftArm"
+		local lForeIdx = findBone "mixamorig:LeftForeArm"
+		local lHandIdx = findBone "mixamorig:LeftHand"
+		local relLR = rest[lHandIdx] * (inverse rest[rHandIdx])
+		local gunDirLocal = normalize ((normalize gunDir) * (inverse rest[rHandIdx].rotationPart as matrix3))
+		with animate on
+		(
+			for clip in g_mixClips do
+			(
+				local map = for b in bonesList collect (findItem clip[2] b.name)
+				local handFix = matrix3 1
+				format "mixamo % at % frames:% mapped:%\n" clip[4] clip[1] clip[3].count ((for j in map where j > 0 collect j).count) to:g_swatReport
+				for k = 1 to clip[3].count do
+				(
+					local f = clip[1] + k - 1
+					local mats = clip[3][k]
+					local world1 = #()
+					for i = 1 to bonesList.count do
+					(
+						local j = map[i]
+						if j > 0 then
+						(
+							local m = copy mats[j]
+							if parentIndex[i] == 0 or bonesList[i].name == "mixamorig:Hips" then
+							(
+								m = matrix3 (m.row1 * 100.0) (m.row2 * 100.0) (m.row3 * 100.0) m.row4
+								world1[i] = m
+							)
+							else
+							(
+								m.row4 = m.row4 / 100.0
+								world1[i] = m * world1[parentIndex[i]]
+							)
+						)
+						else world1[i] = if parentIndex[i] == 0 then copy rest[i] else localTM[i] * world1[parentIndex[i]]
+					)
+					if k == 1 and clip[5] then
+					(
+						local handRot = world1[rHandIdx].rotationPart as matrix3
+						local dirW = normalize (gunDirLocal * handRot)
+						local levelW = normalize [dirW.x, dirW.y, 0.0]
+						local levelLocal = normalize (levelW * (inverse handRot))
+						handFix = rotBetween gunDirLocal levelLocal
+						format "  gun pitch fix:% deg\n" (asin dirW.z) to:g_swatReport
+					)
+					local rightHandW = handFix * world1[rHandIdx]
+					local handTarget = relLR * rightHandW
+					local aPos = world1[lArmIdx].translationPart
+					local bPos = world1[lForeIdx].translationPart
+					local cPos = world1[lHandIdx].translationPart
+					local tPos = handTarget.translationPart
+					local ePos = elbowPos aPos bPos cPos tPos [1.0, 0.3, -1.0]
+					local upperW = world1[lArmIdx] * (transMatrix (-aPos)) * (rotBetween (bPos - aPos) (ePos - aPos)) * (transMatrix aPos)
+					local foreW = (world1[lForeIdx] * (inverse world1[lArmIdx])) * upperW
+					local handNow = ((world1[lHandIdx] * (inverse world1[lForeIdx])) * foreW).translationPart
+					local fp = foreW.translationPart
+					foreW = foreW * (transMatrix (-fp)) * (rotBetween (handNow - fp) (tPos - fp)) * (transMatrix fp)
+					local world2 = #()
+					for i = 1 to bonesList.count do
+					(
+						local m = if i == rHandIdx then rightHandW else if i == lArmIdx then upperW else if i == lForeIdx then foreW else if i == lHandIdx then handTarget else if parentIndex[i] == 0 then world1[i] else (world1[i] * (inverse world1[parentIndex[i]])) * world2[parentIndex[i]]
+						world2[i] = m
+						at time f bonesList[i].transform = m
+					)
+				)
+			)
+		)
+	)
 	format "bones:% clips written\n" bonesList.count to:g_swatReport
 
 	body.name = "SwatSoldier"
@@ -517,7 +613,7 @@
 		for pr in probes do for part in (filterString pr[1] "|") where (getNodeByName part) == undefined do format "MISSING %\n" part to:g_swatReport
 		probes = for pr in probes where (for part in (filterString pr[1] "|") where (getNodeByName part) == undefined collect part).count == 0 collect pr
 		try (
-		for c in #(#(0, 59), #(100, 131), #(200, 209), #(400, 489), #(500, 529)) do
+		for c in #(#(0, 59), #(100, 131), #(200, 209), #(400, 489), #(500, 529), #(600, 631)) do
 		(
 			for t = c[1] to c[2] do
 			(
