@@ -72,6 +72,12 @@ private:
 		enCoverPhase_LeanShoot,
 		enCoverPhase_LeanBack,
 	};
+	enum EnRocketState
+	{
+		enRocketState_Ready,
+		enRocketState_Aiming,
+		enRocketState_Reloading,
+	};
 	enum EnAnimationClip
 	{
 		enAnimationClip_Idle,
@@ -105,8 +111,11 @@ private:
 	void UpdateDiveShoot(float deltaTime);
 	float GetLostTime() const;
 	bool IsPlayerVulnerable() const;
-	void UpdateCaptainGrenade(float deltaTime);
-	void ThrowGrenade(const Vector3& target);
+	void UpdateRocket(float deltaTime);
+	void StartRocketAim();
+	void FireRocket();
+	void HideLoadedRocket();
+	void UpdateAimGlow(float glow, float rate);
 	bool FindCover();
 	bool FindFloor(const Vector3& position, Vector3& floorPosition) const;
 	bool StepTo(const Vector3& target, float speed);
@@ -203,5 +212,12 @@ private:
 	int m_leanShots = 0;
 	float m_leanSide = 1.0f;
 	float m_lean = 0.0f;
-	float m_grenadeTimer = 0.0f;
+	EnRocketState m_rocketState = enRocketState_Ready;
+	float m_rocketTimer = 0.0f;
+	int m_rocketBoneId = -1;
+	std::unique_ptr<PointLight> m_aimLight;
+	ForwardModel m_aimGlow;
+	Vector4 m_aimGlowColor = Vector4::White;
+	float m_aimBlinkPhase = 0.0f;
+	bool m_isAimGlowVisible = false;
 };

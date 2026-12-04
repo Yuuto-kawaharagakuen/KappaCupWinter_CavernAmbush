@@ -60,7 +60,15 @@ public:
 	}
 	bool IsWorldPaused() const
 	{
-		return (IsSwitching() && !IsDead()) || m_isFrozen;
+		return (IsSwitching() && !IsDead()) || m_isFrozen || m_hitStopTimer > 0.0f;
+	}
+	void AddCameraShake(float trauma)
+	{
+		m_camera.AddShake(IsUnderground() ? trauma * 0.5f : trauma);
+	}
+	void StartHitStop(float time)
+	{
+		m_hitStopTimer = max(m_hitStopTimer, time);
 	}
 	void Freeze()
 	{
@@ -161,6 +169,7 @@ private:
 	SphereCollider m_headroomCollider;
 	SphereCollider m_diveHeadCollider;
 	PlayerCamera m_camera;
+	float m_hitStopTimer = 0.0f;
 	ModelRender m_gunModel;
 	ModelRender m_moundModel;
 	SandSplash m_sandSplash;

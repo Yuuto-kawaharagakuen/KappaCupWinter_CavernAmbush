@@ -176,8 +176,7 @@ void Boss::InitJets()
 		initData.m_alphaBlendMode = AlphaBlendMode_Add;
 		initData.m_isDepthWrite = false;
 		initData.m_cullMode = D3D12_CULL_MODE_NONE;
-		jet.flame.InitForwardRendering(initData);
-		jet.flame.SetShadowCasterFlag(false);
+		jet.flame.Init(initData);
 		jet.boneId = m_model.FindBoneID(JET_BONES[i]);
 		jet.fallbackOffset = JET_FALLBACK_OFFSETS[i];
 	}

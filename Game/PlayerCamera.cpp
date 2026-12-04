@@ -30,6 +30,12 @@ namespace
 	const float DEATH_ROLL = 72.0f;
 	const float DEATH_LOOK_UP = 0.25f;
 	const float DEATH_BOUNCE = 0.06f;
+	const float TRAUMA_DECAY = 1.6f;
+	const float TRAUMA_YAW = 1.8f;
+	const float TRAUMA_PITCH = 1.6f;
+	const float TRAUMA_ROLL = 1.4f;
+	const float TRAUMA_OFFSET = 2.5f;
+	const float TRAUMA_FREQUENCY = 15.0f;
 }
 
 float PlayerCamera::GetDeathRate() const
@@ -75,15 +81,16 @@ void PlayerCamera::Update(const Player& player)
 		CalcFirstPerson(player, position, target, shake);
 	}
 	ApplyShake(player, shake, position, target);
+	float traumaRoll = ApplyTrauma(player, position, target);
 
 	g_camera3D->SetPosition(position);
 	g_camera3D->SetTarget(target);
 	Vector3 up = Vector3::Up;
-	float roll = -Player::LEAN_ROLL * player.GetLean();
+	float roll = -Player::LEAN_ROLL * player.GetLean() + traumaRoll;
 	if (m_deathTimer > 0.0f) {
 		roll += DEATH_ROLL * GetDeathRate();
 	}
-	if (fabsf(roll) > 0.001f && !isUnderView) {
+	if (fabsf(roll) > 0.001f) {
 		Quaternion rollRotation;
 		rollRotation.SetRotation(player.GetForward(), Math::DegToRad(roll));
 		rollRotation.Apply(up);
@@ -154,6 +161,39 @@ void PlayerCamera::ApplyShake(const Player& player, float shake, Vector3& positi
 	target += offset * shake * 0.5f;
 }
 
+void PlayerCamera::AddShake(float trauma)
+{
+	m_trauma = MathUtil::Clamp01(m_trauma + trauma);
+}
+
+float PlayerCamera::ApplyTrauma(const Player& player, Vector3& position, Vector3& target)
+{
+	if (m_trauma <= 0.0f) {
+		return 0.0f;
+	}
+	float deltaTime = g_gameTime->GetFrameDeltaTime();
+	m_traumaTime += deltaTime;
+	float amount = m_trauma * m_trauma;
+	m_trauma = max(0.0f, m_trauma - TRAUMA_DECAY * deltaTime);
+	float t = m_traumaTime * TRAUMA_FREQUENCY * Math::PI2;
+	float noiseYaw = sinf(t) * 0.6f + sinf(t * 0.62f + 1.7f) * 0.4f;
+	float noisePitch = sinf(t * 1.13f + 0.5f) * 0.6f + sinf(t * 0.71f + 2.9f) * 0.4f;
+	float noiseRoll = sinf(t * 0.87f + 4.1f) * 0.6f + sinf(t * 0.53f + 0.3f) * 0.4f;
+
+	Vector3 look = target - position;
+	Vector3 right = Cross(Vector3::Up, look);
+	right.Normalize();
+	Quaternion yaw;
+	yaw.SetRotation(Vector3::Up, Math::DegToRad(TRAUMA_YAW * amount * noiseYaw));
+	Quaternion pitch;
+	pitch.SetRotation(right, Math::DegToRad(TRAUMA_PITCH * amount * noisePitch));
+	yaw.Apply(look);
+	pitch.Apply(look);
+	Vector3 offset = right * (noiseRoll * TRAUMA_OFFSET * amount) + Vector3::Up * (noiseYaw * TRAUMA_OFFSET * amount);
+	position += offset;
+	target = position + look;
+	return TRAUMA_ROLL * amount * noiseRoll;
+}
 Vector3 PlayerCamera::ResolveCollision(const Vector3& target, const Vector3& desired) const
 {
 	Vector3 toCamera = desired - target;

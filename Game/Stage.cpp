@@ -315,8 +315,7 @@ void Stage::AddLantern(const Vector3& position)
 	glassData.m_psEntryPointFunc = "PSMain";
 	glassData.m_expandConstantBuffer = &m_lanternEmission;
 	glassData.m_expandConstantBufferSize = sizeof(m_lanternEmission);
-	lantern->glass.InitForwardRendering(glassData);
-	lantern->glass.SetShadowCasterFlag(false);
+	lantern->glass.Init(glassData);
 	lantern->glass.SetPosition(position);
 	lantern->glass.Update();
 
@@ -418,8 +417,7 @@ void Stage::AddCampfire(const Vector3& position)
 		initData.m_alphaBlendMode = AlphaBlendMode_Add;
 		initData.m_isDepthWrite = false;
 		initData.m_cullMode = D3D12_CULL_MODE_NONE;
-		campfire->flames[i].InitForwardRendering(initData);
-		campfire->flames[i].SetShadowCasterFlag(false);
+		campfire->flames[i].Init(initData);
 	}
 	campfire->light = std::make_unique<PointLight>();
 	campfire->light->Init();
@@ -455,7 +453,7 @@ void Stage::UpdateCampfires(float deltaTime)
 			flamePosition.y += CAMPFIRE_FLAME_BASE_Y;
 			flamePosition.x += 6.0f * sinf(t * 2.3f + offset);
 			flamePosition.z += 6.0f * cosf(t * 1.9f + offset);
-			ModelRender& flame = campfire->flames[i];
+			ForwardModel& flame = campfire->flames[i];
 			flame.SetPosition(flamePosition);
 			flame.SetRotation(rotation);
 			flame.SetScale({ CAMPFIRE_FLAME_SCALE.x * width, CAMPFIRE_FLAME_SCALE.y * width, CAMPFIRE_FLAME_SCALE.z * stretch });

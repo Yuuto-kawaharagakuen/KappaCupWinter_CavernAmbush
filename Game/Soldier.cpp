@@ -2,7 +2,7 @@
 #include "Soldier.h"
 #include "Player.h"
 #include "EnemyBullet.h"
-#include "Grenade.h"
+#include "Rocket.h"
 #include "EffectManager.h"
 #include "SoundList.h"
 #include "MathUtil.h"
@@ -44,7 +44,25 @@ namespace
 		"Assets/animData/SwatShield_Aim.tka",
 		"Assets/animData/SwatShield_Aim.tka",
 	};
+	const char* const CAPTAIN_MODEL_PATH = "Assets/modelData/CaptainMesh.tkm";
+	const char* const CAPTAIN_ANIMATION_PATHS[] = {
+		"Assets/animData/Captain_Idle.tka",
+		"Assets/animData/Captain_Walk.tka",
+		"Assets/animData/Captain_Shoot.tka",
+		"Assets/animData/Captain_Death.tka",
+		"Assets/animData/Captain_Look.tka",
+		"Assets/animData/Captain_Aim.tka",
+		"Assets/animData/Captain_AimWalk.tka",
+		"Assets/animData/Captain_Run.tka",
+		"Assets/animData/Captain_Back.tka",
+		"Assets/animData/Captain_StrafeL.tka",
+		"Assets/animData/Captain_StrafeR.tka",
+		"Assets/animData/Captain_Hit.tka",
+		"Assets/animData/Captain_AimIdle.tka",
+		"Assets/animData/Captain_CrouchAim.tka",
+	};
 	const wchar_t* const MUZZLE_BONE = L"SoldierMuzzle";
+	const wchar_t* const CAPTAIN_MUZZLE_BONE = L"CaptainMuzzle";
 	const wchar_t* const SHIELD_MOUNT_BONE = L"ShieldMount";
 	const float DEATH_ANIMATION_TIME = 48.0f / 30.0f;
 	const float DEATH_BLEND_TIME = 0.1f;
@@ -199,7 +217,7 @@ namespace
 	const TypeParam TYPE_PARAMS[] = {
 		{ 75, 1.0f, 1.1f, 700.0f, 150.0f, 150.0f, 220.0f },
 		{ 150, 1.0f, 1.5f, 380.0f, 40.0f, 60.0f, 150.0f },
-		{ 250, 1.12f, 0.9f, 650.0f, 150.0f, 150.0f, 220.0f },
+		{ 250, 1.0f, 0.9f, 650.0f, 150.0f, 150.0f, 220.0f },
 	};
 
 	const char* const SHIELD_MODEL_PATH = "Assets/modelData/Prop_RiotShield.tkm";
@@ -210,18 +228,36 @@ namespace
 	const float SHIELD_DROP_FORWARD = 60.0f;
 	const float SHIELD_DROP_HEIGHT = 3.0f;
 
-	const float CAPTAIN_GRENADE_FIRST_DELAY = 3.0f;
-	const float CAPTAIN_GRENADE_INTERVAL = 7.0f;
-	const float CAPTAIN_GRENADE_MIN_DISTANCE = 300.0f;
-	const float CAPTAIN_GRENADE_MAX_DISTANCE = 1200.0f;
-	const int CAPTAIN_GRENADE_DAMAGE = 25;
-	const float GRENADE_HAND_HEIGHT = 165.0f;
-	const float GRENADE_HAND_FORWARD = 30.0f;
-	const float GRENADE_GRAVITY = 980.0f;
-	const float GRENADE_FLIGHT_SPEED = 650.0f;
-	const float GRENADE_FLIGHT_MIN = 0.8f;
-	const float GRENADE_FLIGHT_MAX = 1.6f;
-	const float GRENADE_TARGET_SPREAD = 60.0f;
+	const wchar_t* const CAPTAIN_ROCKET_BONE = L"CaptainRocket";
+	const float ROCKET_AIM_TIME = 0.8f;
+	const float ROCKET_RELOAD_TIME = 5.0f;
+	const int ROCKET_DAMAGE = 35;
+	const float ROCKET_AIM_DROP = 70.0f;
+	const float ROCKET_SPREAD = 0.02f;
+	const float ROCKET_SPAWN_FORWARD = 15.0f;
+	const float ROCKET_FLASH_SCALE = 2.4f;
+	const float ROCKET_BACKBLAST_SCALE = 3.2f;
+	const float ROCKET_BACKBLAST_BACK = 110.0f;
+	const float ROCKET_SHOT_VOLUME = 1.0f;
+	const float ROCKET_HIDE_SCALE = 0.001f;
+	const Vector3 AIM_LIGHT_COLOR = { 3.0f, 0.3f, 0.15f };
+	const char* const AIM_GLOW_MODEL_PATH = "Assets/modelData/FxFireball.tkm";
+	const char* const AIM_GLOW_SHADER_PATH = "Assets/shader/FxGlow.fx";
+	const Vector3 AIM_GLOW_COLOR = { 1.0f, 0.12f, 0.06f };
+	const Vector3 AIM_GLOW_LAST_COLOR = { 1.0f, 0.85f, 0.7f };
+	const float AIM_GLOW_LAST_TIME = 0.15f;
+	const float AIM_GLOW_SIZE_MIN = 30.0f;
+	const float AIM_GLOW_SIZE_MAX = 70.0f;
+	const float AIM_GLOW_SCREEN_RATE = 0.035f;
+	const float AIM_BLINK_START = 2.0f;
+	const float AIM_BLINK_END = 8.0f;
+	const float AIM_GLOW_FORWARD = 6.0f;
+	const float FX_PLATE_SIZE = 20.0f;
+	const float FX_OPPOSITE_DOT = -0.999f;
+	const float AIM_LIGHT_RANGE = 260.0f;
+	const float AIM_LIGHT_POW = 1.5f;
+	const float AIM_LIGHT_MIN = 0.25f;
+	const float AIM_LIGHT_PULSE = 0.45f;
 
 	const float COVER_SEARCH_INTERVAL = 1.5f;
 	const float COVER_RETRY_DELAY = 2.0f;
@@ -276,14 +312,16 @@ Soldier::~Soldier()
 void Soldier::OnStart()
 {
 	bool isShield = m_type == enType_Shield;
+	bool isCaptain = m_type == enType_Captain;
+	const char* const* animationPaths = isShield ? SHIELD_ANIMATION_PATHS : (isCaptain ? CAPTAIN_ANIMATION_PATHS : ANIMATION_PATHS);
+	const char* modelPath = isShield ? SHIELD_SOLDIER_MODEL_PATH : (isCaptain ? CAPTAIN_MODEL_PATH : MODEL_PATH);
 	for (int i = 0; i < enAnimationClip_Num; i++) {
-		m_animationClips[i].Load(isShield ? SHIELD_ANIMATION_PATHS[i] : ANIMATION_PATHS[i]);
+		m_animationClips[i].Load(animationPaths[i]);
 		m_animationClips[i].SetLoopFlag(i != enAnimationClip_Shoot && i != enAnimationClip_Death && i != enAnimationClip_Hit);
 	}
 	const TypeParam& param = GetTypeParam(m_type);
-	InitBase(isShield ? SHIELD_SOLDIER_MODEL_PATH : MODEL_PATH, param.maxHp, CAPSULE_RADIUS, CAPSULE_HEIGHT, m_animationClips, enAnimationClip_Num);
+	InitBase(modelPath, param.maxHp, CAPSULE_RADIUS, CAPSULE_HEIGHT, m_animationClips, enAnimationClip_Num);
 	m_modelScale = param.modelScale;
-	m_grenadeTimer = CAPTAIN_GRENADE_FIRST_DELAY;
 	m_jitter = 1.0f + RandomRange(JITTER);
 	m_reactionTime = REACTION_TIME_MIN + Random01() * REACTION_TIME_RANGE;
 	m_isSteady = m_type == enType_Captain || Random01() < STEADY_RATE;
@@ -306,10 +344,30 @@ void Soldier::OnStart()
 	}
 	m_rushStop = RUSH_STOP_MIN + Random01() * RUSH_STOP_RANGE;
 	m_waitTimer = Random01() * PATROL_WAIT_TIME;
-	m_muzzleBoneId = m_model.FindBoneID(MUZZLE_BONE);
+	m_muzzleBoneId = m_model.FindBoneID(isCaptain ? CAPTAIN_MUZZLE_BONE : MUZZLE_BONE);
 	if (isShield) {
 		m_shieldMountBoneId = m_model.FindBoneID(SHIELD_MOUNT_BONE);
 		InitShield();
+	}
+	if (isCaptain) {
+		m_rocketBoneId = m_model.FindBoneID(CAPTAIN_ROCKET_BONE);
+		m_aimLight = std::make_unique<PointLight>();
+		m_aimLight->Init();
+		m_aimLight->SetColor(Vector3::Zero);
+		m_aimLight->SetRange(AIM_LIGHT_RANGE);
+		m_aimLight->SetAffectPowParam(AIM_LIGHT_POW);
+		m_aimLight->Update();
+		ModelInitData glowData;
+		glowData.m_tkmFilePath = AIM_GLOW_MODEL_PATH;
+		glowData.m_fxFilePath = AIM_GLOW_SHADER_PATH;
+		glowData.m_vsEntryPointFunc = "VSMain";
+		glowData.m_psEntryPointFunc = "PSMain";
+		glowData.m_expandConstantBuffer = &m_aimGlowColor;
+		glowData.m_expandConstantBufferSize = sizeof(m_aimGlowColor);
+		glowData.m_alphaBlendMode = AlphaBlendMode_Add;
+		glowData.m_isDepthWrite = false;
+		glowData.m_cullMode = D3D12_CULL_MODE_NONE;
+		m_aimGlow.Init(glowData);
 	}
 	m_player = FindGO<Player>(ObjectName::PLAYER);
 	m_rotation.SetRotationDegY(m_yaw);
@@ -365,6 +423,7 @@ void Soldier::UpdateAlive()
 		}
 	}
 
+	UpdateRocket(deltaTime);
 	UpdateAvoid(deltaTime);
 	m_lastMoveIntent = sqrtf(m_moveSpeed.x * m_moveSpeed.x + m_moveSpeed.z * m_moveSpeed.z);
 	UpdateLean(deltaTime);
@@ -1084,6 +1143,12 @@ void Soldier::UpdateBurst(float deltaTime, bool canFire)
 	if (m_shotTimer > 0.0f || !canFire) {
 		return;
 	}
+	if (m_type == enType_Captain) {
+		if (m_rocketState == enRocketState_Ready) {
+			StartRocketAim();
+		}
+		return;
+	}
 	if (m_burstLeft <= 0) {
 		m_burstLeft = BURST_MIN + rand() % (BURST_RANGE + 1);
 		if (m_type == enType_Shield) {
@@ -1153,6 +1218,12 @@ void Soldier::OnDead()
 	m_isMarkVisible = false;
 	m_coverPhase = enCoverPhase_None;
 	StopBurst(0.0f);
+	m_rocketState = enRocketState_Ready;
+	m_isAimGlowVisible = false;
+	if (m_aimLight != nullptr) {
+		m_aimLight->SetColor(Vector3::Zero);
+		m_aimLight->Update();
+	}
 	if (m_type == enType_Shield) {
 		float yawRad = Math::DegToRad(m_yaw);
 		Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
@@ -1226,6 +1297,9 @@ void Soldier::Render(RenderContext& rc)
 	EnemyBase::Render(rc);
 	if (m_type == enType_Shield) {
 		m_shield.Draw(rc);
+	}
+	if (m_isAimGlowVisible && !IsDead()) {
+		m_aimGlow.Draw(rc);
 	}
 	if (m_isMarkVisible && !IsDead()) {
 		m_mark.Draw(rc);
@@ -1402,13 +1476,11 @@ bool Soldier::FindCover()
 void Soldier::UpdateCoverAttack(float deltaTime, bool isTracking)
 {
 	bool isCautious = m_personality == enPersonality_Cautious;
-	if (m_type == enType_Captain) {
-		UpdateCaptainGrenade(deltaTime);
-	}
+	bool isCaptain = m_type == enType_Captain;
 	m_coverSearchTimer -= deltaTime;
 	switch (m_coverPhase) {
 	case enCoverPhase_None:
-		if (m_coverSearchTimer <= 0.0f && !m_isShooting) {
+		if (m_coverSearchTimer <= 0.0f && !m_isShooting && m_rocketState != enRocketState_Aiming) {
 			m_coverSearchTimer = COVER_SEARCH_INTERVAL;
 			if (FindCover()) {
 				m_coverPhase = enCoverPhase_Move;
@@ -1438,14 +1510,14 @@ void Soldier::UpdateCoverAttack(float deltaTime, bool isTracking)
 	case enCoverPhase_Hide:
 		m_isCrouching = isCautious;
 		TurnTo(m_lastKnownPosition, deltaTime);
-		if (CanSeePlayer()) {
+		if (CanSeePlayer() && !(isCaptain && m_rocketState == enRocketState_Reloading)) {
 			m_coverPhase = enCoverPhase_None;
 			m_coverSearchTimer = COVER_RETRY_DELAY;
 			m_attackTimer = 0.0f;
 			break;
 		}
 		m_coverTimer -= deltaTime;
-		if (m_coverTimer <= 0.0f) {
+		if (m_coverTimer <= 0.0f && (!isCaptain || m_rocketState == enRocketState_Ready)) {
 			m_coverPhase = enCoverPhase_LeanOut;
 		}
 		break;
@@ -1463,6 +1535,15 @@ void Soldier::UpdateCoverAttack(float deltaTime, bool isTracking)
 		m_coverTimer -= deltaTime;
 		m_shotTimer -= deltaTime;
 		float targetYaw = MathUtil::YawFromDirection(m_lastKnownPosition - m_position);
+		if (isCaptain) {
+			if (m_rocketState == enRocketState_Ready && m_shotTimer <= 0.0f && fabsf(AngleDiff(m_yaw, targetYaw)) <= SHOT_FACING_ANGLE && CanSeePlayer()) {
+				StartRocketAim();
+			}
+			if (m_rocketState == enRocketState_Reloading || (m_rocketState == enRocketState_Ready && m_coverTimer <= 0.0f)) {
+				m_coverPhase = enCoverPhase_LeanBack;
+			}
+			break;
+		}
 		if (m_shotTimer <= 0.0f && fabsf(AngleDiff(m_yaw, targetYaw)) <= SHOT_FACING_ANGLE && CanSeePlayer()) {
 			Shoot();
 			m_leanShots--;
@@ -1483,40 +1564,136 @@ void Soldier::UpdateCoverAttack(float deltaTime, bool isTracking)
 	}
 }
 
-void Soldier::UpdateCaptainGrenade(float deltaTime)
+void Soldier::UpdateRocket(float deltaTime)
 {
-	m_grenadeTimer -= deltaTime;
-	if (m_grenadeTimer > 0.0f || m_isShooting) {
+	if (m_type != enType_Captain) {
 		return;
 	}
-	if (m_coverPhase == enCoverPhase_LeanOut || m_coverPhase == enCoverPhase_LeanShoot) {
-		return;
+	float glow = 0.0f;
+	float rate = 0.0f;
+	switch (m_rocketState) {
+	case enRocketState_Aiming: {
+		if (m_state != enState_Attack) {
+			m_rocketState = enRocketState_Ready;
+			break;
+		}
+		m_moveSpeed.x = 0.0f;
+		m_moveSpeed.z = 0.0f;
+		m_rocketTimer -= deltaTime;
+		rate = 1.0f - MathUtil::Clamp01(m_rocketTimer / ROCKET_AIM_TIME);
+		m_aimBlinkPhase += (AIM_BLINK_START + (AIM_BLINK_END - AIM_BLINK_START) * rate) * deltaTime * Math::PI2;
+		float pulse = 1.0f - AIM_LIGHT_PULSE + AIM_LIGHT_PULSE * sinf(m_aimBlinkPhase);
+		glow = (AIM_LIGHT_MIN + (1.0f - AIM_LIGHT_MIN) * rate) * pulse;
+		if (m_rocketTimer <= 0.0f) {
+			FireRocket();
+			glow = 0.0f;
+		}
+		break;
 	}
-	Vector3 toTarget = m_lastKnownPosition - m_position;
-	toTarget.y = 0.0f;
-	float distance = toTarget.Length();
-	if (distance < CAPTAIN_GRENADE_MIN_DISTANCE || distance > CAPTAIN_GRENADE_MAX_DISTANCE) {
-		return;
+	case enRocketState_Reloading:
+		m_rocketTimer -= deltaTime;
+		if (m_rocketTimer <= 0.0f) {
+			m_rocketState = enRocketState_Ready;
+		}
+		break;
+	default:
+		break;
 	}
-	ThrowGrenade(m_lastKnownPosition);
-	m_grenadeTimer = CAPTAIN_GRENADE_INTERVAL;
+	if (m_aimLight != nullptr) {
+		if (m_muzzleBoneId >= 0) {
+			m_aimLight->SetPosition(GetBonePosition(m_muzzleBoneId));
+		}
+		m_aimLight->SetColor(AIM_LIGHT_COLOR * glow);
+		m_aimLight->Update();
+	}
+	UpdateAimGlow(glow, rate);
+	HideLoadedRocket();
 }
 
-void Soldier::ThrowGrenade(const Vector3& target)
+void Soldier::UpdateAimGlow(float glow, float rate)
 {
+	m_isAimGlowVisible = glow > 0.0f && m_muzzleBoneId >= 0;
+	if (!m_isAimGlowVisible) {
+		return;
+	}
+	Vector3 muzzle = GetBonePosition(m_muzzleBoneId);
+	Vector3 toCamera = g_camera3D->GetPosition() - muzzle;
+	float distance = toCamera.Length();
+	toCamera.Normalize();
+	Quaternion face;
+	if (toCamera.Dot(Vector3::AxisZ) < FX_OPPOSITE_DOT) {
+		face.SetRotationDegY(180.0f);
+	}
+	else {
+		face.SetRotation(Vector3::AxisZ, toCamera);
+	}
+	float size = AIM_GLOW_SIZE_MIN + (AIM_GLOW_SIZE_MAX - AIM_GLOW_SIZE_MIN) * rate;
+	size = max(size, distance * AIM_GLOW_SCREEN_RATE) / FX_PLATE_SIZE;
+	bool isLast = m_rocketTimer <= AIM_GLOW_LAST_TIME;
+	Vector3 color = isLast ? AIM_GLOW_LAST_COLOR : AIM_GLOW_COLOR;
+	m_aimGlowColor = { color.x, color.y, color.z, isLast ? 1.0f : MathUtil::Clamp01(glow) };
+	m_aimGlow.SetPosition(muzzle + toCamera * AIM_GLOW_FORWARD);
+	m_aimGlow.SetRotation(face);
+	m_aimGlow.SetScale({ size, size, size });
+	m_aimGlow.Update();
+}
+void Soldier::StartRocketAim()
+{
+	m_rocketState = enRocketState_Aiming;
+	m_rocketTimer = ROCKET_AIM_TIME;
+	m_aimBlinkPhase = 0.0f;
+	SoundList::PlayAt(SoundId::EnemyAlert, ALERT_VOLUME, m_position, ALERT_SOUND_RANGE);
+}
+
+void Soldier::FireRocket()
+{
+	m_rocketState = enRocketState_Reloading;
+	m_rocketTimer = ROCKET_RELOAD_TIME;
+
 	float yawRad = Math::DegToRad(m_yaw);
 	Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
-	Vector3 start = m_position + forward * GRENADE_HAND_FORWARD;
-	start.y += GRENADE_HAND_HEIGHT;
-	Vector3 landing = target;
-	landing.x += RandomRange(GRENADE_TARGET_SPREAD);
-	landing.z += RandomRange(GRENADE_TARGET_SPREAD);
-	Vector3 toLanding = landing - start;
-	float horizontal = sqrtf(toLanding.x * toLanding.x + toLanding.z * toLanding.z);
-	float flightTime = MathUtil::Clamp(horizontal / GRENADE_FLIGHT_SPEED, GRENADE_FLIGHT_MIN, GRENADE_FLIGHT_MAX);
-	Vector3 velocity = toLanding / flightTime;
-	velocity.y += 0.5f * GRENADE_GRAVITY * flightTime;
-	Grenade* grenade = NewGO<Grenade>(0, ObjectName::GRENADE);
-	grenade->Init(start, velocity, CAPTAIN_GRENADE_DAMAGE);
-	SoundList::PlayAt(SoundId::EnemyAlert, ALERT_VOLUME, m_position, ALERT_SOUND_RANGE);
+	Vector3 muzzle = m_position + forward * MUZZLE_FORWARD;
+	muzzle.y += MUZZLE_HEIGHT;
+	if (m_muzzleBoneId >= 0) {
+		muzzle = GetBonePosition(m_muzzleBoneId);
+	}
+	Vector3 aim = m_lastKnownPosition;
+	if (m_player != nullptr && !m_player->IsUnderground()) {
+		aim = GetPlayerAimPosition();
+		aim.y -= ROCKET_AIM_DROP;
+	}
+	else {
+		aim.y += DIVING_AIM_HEIGHT;
+	}
+	Vector3 direction = aim - muzzle;
+	direction.Normalize();
+	direction.x += RandomRange(ROCKET_SPREAD);
+	direction.y += RandomRange(ROCKET_SPREAD);
+	direction.z += RandomRange(ROCKET_SPREAD);
+	direction.Normalize();
+
+	m_model.PlayAnimation(enAnimationClip_Shoot, SHOOT_BLEND_TIME);
+	m_model.SetAnimationSpeed(1.0f);
+	m_currentAnimation = enAnimationClip_Shoot;
+	m_isShooting = true;
+
+	Rocket* rocket = NewGO<Rocket>(0, ObjectName::ROCKET);
+	rocket->Init(muzzle + direction * ROCKET_SPAWN_FORWARD, direction, ROCKET_DAMAGE);
+	EffectManager* effect = EffectManager::Get();
+	if (effect != nullptr) {
+		effect->PlayMuzzleFlash(muzzle, direction, ROCKET_FLASH_SCALE);
+		effect->PlayMuzzleFlash(muzzle - direction * ROCKET_BACKBLAST_BACK, direction * -1.0f, ROCKET_BACKBLAST_SCALE);
+	}
+	SoundList::PlayAt(SoundId::EnemyShot, ROCKET_SHOT_VOLUME, muzzle, SHOT_SOUND_RANGE);
+}
+
+void Soldier::HideLoadedRocket()
+{
+	if (m_rocketBoneId < 0 || m_rocketState != enRocketState_Reloading) {
+		return;
+	}
+	Bone* bone = m_model.GetBone(m_rocketBoneId);
+	Matrix scale;
+	scale.MakeScaling({ ROCKET_HIDE_SCALE, ROCKET_HIDE_SCALE, ROCKET_HIDE_SCALE });
+	bone->SetLocalMatrix(scale * bone->GetLocalMatrix());
 }

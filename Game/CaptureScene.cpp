@@ -9,6 +9,8 @@
 #include "Boss.h"
 #include "EnemyBase.h"
 #include "Player.h"
+#include "Rocket.h"
+#include "EffectManager.h"
 #include <fstream>
 
 namespace
@@ -27,6 +29,21 @@ namespace
 	const float FILL_LIGHT_RANGE = 700.0f;
 	const float CLEAR_KILL_TIME = 6.0f;
 	const float CLEAR_SHOT_OFFSETS[] = { 0.05f, 0.3f, 0.6f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f, 5.0f, 7.0f };
+	const float ROCKET_FIRE_TIME = 2.0f;
+	const float ROCKET_SHOT_TIMES[] = { 2.15f, 2.3f };
+	const Vector3 STAGE1_GATE_POSITION = { 3580.0f, 0.0f, 0.0f };
+	const Vector3 BOSS_GATE_VIEWS[] = {
+		{ -700.0f, 150.0f, 0.0f },
+		{ -380.0f, 150.0f, 160.0f },
+		{ -160.0f, 150.0f, -210.0f },
+		{ -1400.0f, 170.0f, 120.0f },
+		{ -60.0f, 120.0f, 0.0f },
+	};
+	const float EXPLOSION_SHOT_OFFSETS[] = { 0.02f, 0.05f, 0.08f, 0.12f, 0.18f, 0.25f, 0.35f, 0.5f, 0.8f, 1.2f, 1.8f, 2.6f, 3.6f };
+	const Vector3 ROCKET_START_OFFSET = { -380.0f, 150.0f, -60.0f };
+	const Vector3 ROCKET_DIRECTION = { 1.0f, -0.28f, 0.0f };
+	const Vector3 ROCKET_CAMERA_OFFSET = { 0.0f, 170.0f, 330.0f };
+	const Vector3 ROCKET_TARGET_OFFSET = { 0.0f, 90.0f, 0.0f };
 
 	std::wstring GetArgAfter(const std::wstring& commandLine, const wchar_t* key)
 	{
@@ -109,6 +126,14 @@ bool CaptureScene::Start()
 		NewGO<Game>(0, ObjectName::GAME);
 		return true;
 	}
+	if (m_subject == L"stage2") {
+		m_isTimed = true;
+		m_stageMoveTimes = { 4.0f, 11.0f, 18.0f };
+		m_timedShots = { 3.0f, 9.5f, 16.5f, 23.5f };
+		GameFlow::Get()->StartNewGame();
+		NewGO<Game>(0, ObjectName::GAME);
+		return true;
+	}
 	if (m_subject == L"fade") {
 		m_isTimed = true;
 		m_timedShots = { 2.0f };
@@ -117,7 +142,7 @@ bool CaptureScene::Start()
 	}
 
 	m_stage = NewGO<Stage>(0, ObjectName::STAGE);
-	m_stage->Load(GameFlow::GetLevelPath(0));
+	m_stage->Load(GameFlow::GetLevelPath(m_subject == L"bossgate" ? 1 : 0));
 	g_camera3D->SetNear(CAMERA_NEAR);
 	g_camera3D->SetFar(CAMERA_FAR);
 	g_camera3D->SetUp(Vector3::Up);
@@ -135,6 +160,31 @@ bool CaptureScene::Start()
 		}
 	}
 
+	if (m_subject == L"bossgate" || m_subject == L"gate1") {
+		m_isTimed = true;
+		Vector3 door = m_subject == L"gate1" ? STAGE1_GATE_POSITION : m_stage->GetBossDoorPosition();
+		Vector3 target = door + Vector3(80.0f, 140.0f, 0.0f);
+		for (const Vector3& offset : BOSS_GATE_VIEWS) {
+			m_views.push_back({ door + offset, target });
+		}
+		for (size_t i = 0; i < m_views.size(); i++) {
+			m_timedShots.push_back(2.0f + i * 1.0f);
+		}
+		g_camera3D->SetPosition(m_views[0].first);
+		g_camera3D->SetTarget(m_views[0].second);
+		return true;
+	}
+	if (m_subject == L"rocket") {
+		m_isTimed = true;
+		m_rocketTime = ROCKET_FIRE_TIME;
+		for (float time : ROCKET_SHOT_TIMES) {
+			m_timedShots.push_back(time);
+		}
+		NewGO<EffectManager>(0, ObjectName::EFFECT_MANAGER);
+		g_camera3D->SetPosition(m_center + ROCKET_CAMERA_OFFSET);
+		g_camera3D->SetTarget(m_center + ROCKET_TARGET_OFFSET);
+		return true;
+	}
 	InitSubject();
 	BuildShots();
 
@@ -151,7 +201,8 @@ bool CaptureScene::Start()
 void CaptureScene::InitSubject()
 {
 	bool isShield = m_subject == L"shield";
-	std::string prefix = isShield ? "SwatShield_" : "Swat_";
+	bool isCaptain = m_subject == L"captain";
+	std::string prefix = isShield ? "SwatShield_" : (isCaptain ? "Captain_" : "Swat_");
 	for (int i = 0; i < enClip_Num; i++) {
 		std::string name = CLIP_NAMES[i];
 		if (isShield && i > enClip_AimWalk) {
@@ -161,8 +212,8 @@ void CaptureScene::InitSubject()
 		m_clips[i].Load(path.c_str());
 		m_clips[i].SetLoopFlag(i != enClip_Shoot && i != enClip_Death && i != enClip_Hit);
 	}
-	m_model.Init(isShield ? "Assets/modelData/SwatShield.tkm" : "Assets/modelData/SwatSoldier.tkm", m_clips, enClip_Num);
-	float scale = m_subject == L"captain" ? 1.12f : 1.0f;
+	m_model.Init(isShield ? "Assets/modelData/SwatShield.tkm" : (isCaptain ? "Assets/modelData/CaptainMesh.tkm" : "Assets/modelData/SwatSoldier.tkm"), m_clips, enClip_Num);
+	float scale = 1.0f;
 	m_model.SetPosition(m_center);
 	m_model.SetScale({ scale, scale, scale });
 	m_model.Update();
@@ -274,12 +325,37 @@ void CaptureScene::Update()
 				return true;
 			});
 		}
+		if (m_stageMoveIndex < static_cast<int>(m_stageMoveTimes.size()) && m_elapsed >= m_stageMoveTimes[m_stageMoveIndex]) {
+			Game* game = FindGO<Game>(ObjectName::GAME);
+			if (game != nullptr) {
+				game->StartStageMove(m_stageMoveIndex % 2 == 1);
+			}
+			m_stageMoveIndex++;
+		}
+		if (m_rocketTime > 0.0f && m_elapsed >= m_rocketTime) {
+			m_rocketTime = 0.0f;
+			Vector3 direction = ROCKET_DIRECTION;
+			direction.Normalize();
+			NewGO<Rocket>(0, ObjectName::ROCKET)->Init(m_center + ROCKET_START_OFFSET, direction, 0);
+			m_isRocketFlying = true;
+		}
+		else if (m_isRocketFlying && FindGO<Rocket>(ObjectName::ROCKET) == nullptr) {
+			m_isRocketFlying = false;
+			m_timedShots.resize(m_shotIndex + 1);
+			for (float offset : EXPLOSION_SHOT_OFFSETS) {
+				m_timedShots.push_back(m_elapsed + offset);
+			}
+		}
 		if (m_shotIndex + 1 < static_cast<int>(m_timedShots.size()) && m_elapsed >= m_timedShots[m_shotIndex + 1]) {
 			m_shotIndex++;
 			wchar_t name[64];
 			swprintf_s(name, L"%02d_%s.bmp", m_shotIndex, m_subject.c_str());
 			SaveWindowImage(m_outputDir + name);
-			if (m_shotIndex + 1 >= static_cast<int>(m_timedShots.size())) {
+			if (m_shotIndex + 1 < static_cast<int>(m_views.size())) {
+				g_camera3D->SetPosition(m_views[m_shotIndex + 1].first);
+				g_camera3D->SetTarget(m_views[m_shotIndex + 1].second);
+			}
+			if (m_shotIndex + 1 >= static_cast<int>(m_timedShots.size()) && !m_isRocketFlying && m_rocketTime <= 0.0f) {
 				PostQuitMessage(0);
 			}
 		}

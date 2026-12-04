@@ -130,7 +130,7 @@ bool Player::Start()
 	m_gunModel.Init(GUN_MODEL_PATH);
 	m_gunModel.SetShadowCasterFlag(false);
 	m_moundModel.Init(MOUND_MODEL_PATH);
-	m_sandSplash.Init(true);
+	m_sandSplash.Init(SandSplash::DUST_COUNT, true);
 	m_gunModel.SetScale({ GUN_SCALE, GUN_SCALE, GUN_SCALE });
 	m_camera.Update(*this);
 	UpdateGun();
@@ -141,6 +141,9 @@ void Player::Update()
 {
 	if (m_isFrozen) {
 		return;
+	}
+	if (m_hitStopTimer > 0.0f) {
+		m_hitStopTimer -= g_gameTime->GetFrameDeltaTime();
 	}
 	UpdateDamage();
 	if (!IsDead()) {

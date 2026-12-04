@@ -58,7 +58,7 @@ private:
 	struct Lantern
 	{
 		ModelRender frame;
-		ModelRender glass;
+		ForwardModel glass;
 		ModelRender rope;
 	};
 
@@ -78,7 +78,7 @@ private:
 
 	struct Campfire
 	{
-		ModelRender flames[3];
+		ForwardModel flames[3];
 		std::unique_ptr<PointLight> light;
 		Vector3 position = Vector3::Zero;
 		float phase = 0.0f;

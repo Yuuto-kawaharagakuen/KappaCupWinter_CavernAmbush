@@ -1,12 +1,14 @@
 ﻿#include "stdafx.h"
 #include "EffectManager.h"
 #include "ObjectNames.h"
+#include "Player.h"
 
 namespace
 {
 	const char* const FLASH_MODEL_PATH = "Assets/modelData/MuzzleFlash.tkm";
 	const char* const EMISSIVE_SHADER_PATH = "Assets/shader/Emissive.fx";
 	const float FLASH_EMISSION = 2.2f;
+	const int IMPACT_DUST_COUNT = 32;
 	const float FLASH_TIME = 0.06f;
 	const float FLASH_SCALE_MIN = 0.8f;
 	const float FLASH_SCALE_MAX = 1.2f;
@@ -21,6 +23,14 @@ namespace
 	const float ENEMY_HIT_SIZE = 0.85f;
 	const int ENEMY_BULLET_HIT_COUNT = 5;
 	const float ENEMY_BULLET_HIT_SIZE = 0.45f;
+	const float EXPLOSION_FLASH_SCALE = 10.0f;
+	const float SHAKE_NEAR = 250.0f;
+	const float SHAKE_MID = 1200.0f;
+	const float SHAKE_FAR = 2500.0f;
+	const float SHAKE_MID_TRAUMA = 0.35f;
+	const float HIT_STOP_TIME = 0.05f;
+	const int EXPLOSION_SAND_BURSTS = 3;
+	const float EXPLOSION_SAND_SIZE = 1.1f;
 	const float GROUND_RAY_START = 5.0f;
 	const float GROUND_RAY_LENGTH = 600.0f;
 
@@ -57,8 +67,7 @@ bool EffectManager::Start()
 		initData.m_alphaBlendMode = AlphaBlendMode_Add;
 		initData.m_isDepthWrite = false;
 		initData.m_cullMode = D3D12_CULL_MODE_NONE;
-		flash.model.InitForwardRendering(initData);
-		flash.model.SetShadowCasterFlag(false);
+		flash.model.Init(initData);
 		flash.model.SetPosition({ 0.0f, HIDDEN_Y, 0.0f });
 		flash.model.Update();
 
@@ -70,7 +79,8 @@ bool EffectManager::Start()
 		flash.light->SetPosition({ 0.0f, HIDDEN_Y, 0.0f });
 		flash.light->Update();
 	}
-	m_impactSand.Init(false);
+	m_impactSand.Init(IMPACT_DUST_COUNT, false);
+	m_explosion.Init();
 	return true;
 }
 
@@ -129,6 +139,44 @@ void EffectManager::PlayEnemyBulletImpact(const Vector3& position, const Vector3
 	m_impactSand.PlayImpact(position, direction, ENEMY_BULLET_HIT_COUNT, ENEMY_BULLET_HIT_SIZE, FindGroundY(position));
 }
 
+void EffectManager::PlayRocketSmoke(const Vector3& position)
+{
+	m_impactSand.PlayRocketSmoke(position);
+}
+
+void EffectManager::PlayExplosion(const Vector3& position, float scale)
+{
+	Vector3 toCamera = g_camera3D->GetPosition() - position;
+	toCamera.Normalize();
+	PlayMuzzleFlash(position, toCamera, EXPLOSION_FLASH_SCALE * scale);
+	float groundY = FindGroundY(position);
+	for (int i = 0; i < EXPLOSION_SAND_BURSTS; i++) {
+		m_impactSand.PlayImpact(position, Vector3::AxisY, ENEMY_HIT_COUNT, EXPLOSION_SAND_SIZE * scale, groundY);
+	}
+	m_explosion.Play(position, groundY, scale);
+
+	Player* player = FindGO<Player>(ObjectName::PLAYER);
+	if (player == nullptr || player->IsDead()) {
+		return;
+	}
+	Vector3 eye = player->GetPosition();
+	eye.y += Player::EYE_HEIGHT;
+	float distance = (eye - position).Length();
+	float trauma = 0.0f;
+	if (distance < SHAKE_NEAR) {
+		trauma = 1.0f;
+	}
+	else if (distance < SHAKE_MID) {
+		trauma = 1.0f + (SHAKE_MID_TRAUMA - 1.0f) * (distance - SHAKE_NEAR) / (SHAKE_MID - SHAKE_NEAR);
+	}
+	else if (distance < SHAKE_FAR) {
+		trauma = SHAKE_MID_TRAUMA * (1.0f - (distance - SHAKE_MID) / (SHAKE_FAR - SHAKE_MID));
+	}
+	player->AddCameraShake(trauma * scale);
+	if (distance < SHAKE_NEAR && !player->IsUnderground()) {
+		player->StartHitStop(HIT_STOP_TIME);
+	}
+}
 void EffectManager::Update()
 {
 	float deltaTime = g_gameTime->GetFrameDeltaTime();
@@ -136,6 +184,7 @@ void EffectManager::Update()
 		UpdateFlash(flash, deltaTime);
 	}
 	m_impactSand.Update(deltaTime);
+	m_explosion.Update(deltaTime);
 }
 
 void EffectManager::UpdateFlash(Flash& flash, float deltaTime)
@@ -170,4 +219,5 @@ void EffectManager::Render(RenderContext& rc)
 		}
 	}
 	m_impactSand.Draw(rc);
+	m_explosion.Draw(rc);
 }

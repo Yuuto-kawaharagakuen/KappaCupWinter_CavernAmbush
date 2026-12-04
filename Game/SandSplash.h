@@ -3,17 +3,21 @@
 class SandSplash
 {
 public:
-	void Init(bool hasDust);
+	void Init(int dustCount, bool hasBumps);
 	void Play(const Vector3& position, bool isDive);
 	void PlayTrail(const Vector3& position, const Vector3& backward);
 	void PlayImpact(const Vector3& position, const Vector3& direction, int count, float sizeRate, float groundY);
+	void PlayRocketSmoke(const Vector3& position);
 	void Update(float deltaTime);
 	void Draw(RenderContext& rc);
 
 private:
 	static const int PARTICLE_COUNT = 48;
 	static const int BUMP_COUNT = 16;
+public:
 	static const int DUST_COUNT = 90;
+
+private:
 
 	struct Particle
 	{
@@ -43,7 +47,7 @@ private:
 
 	struct Dust
 	{
-		ModelRender model;
+		ForwardModel model;
 		Vector4 color = Vector4::White;
 		Vector3 position = Vector3::Zero;
 		Vector3 velocity = Vector3::Zero;
@@ -78,8 +82,10 @@ private:
 
 	static const DustParam SURFACE_DUST;
 	static const DustParam TRAIL_DUST;
+	static const DustParam ROCKET_SMOKE;
 
 	void SpawnDust(const Vector3& origin, const DustParam& param);
+	void SpawnDust(const Vector3& origin, const DustParam& param, const Vector3& color);
 	void UpdateDust(Dust& dust, float deltaTime);
 	void SpawnDiveGrain(const Vector3& origin);
 	Bump& SpawnBump(const Vector3& position, float size, float delay);
@@ -95,5 +101,6 @@ private:
 	int m_nextParticle = 0;
 	int m_nextBump = 0;
 	int m_nextDust = 0;
+	int m_dustCount = 0;
 	bool m_hasDust = false;
 };

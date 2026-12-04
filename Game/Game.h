@@ -19,6 +19,8 @@ public:
 	void Update();
 	void Render(RenderContext& rc);
 
+	void StartStageMove(bool isBack);
+
 	float GetClearTime() const
 	{
 		return m_clearTime;

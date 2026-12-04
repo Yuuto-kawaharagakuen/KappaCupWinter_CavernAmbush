@@ -54,6 +54,7 @@ namespace
 	const float DUST_BUOYANCY = 12.0f;
 	const float DUST_FADE_IN_TIME = 0.15f;
 	const Vector3 DUST_COLOR = { 0.42f, 0.38f, 0.32f };
+	const Vector3 ROCKET_SMOKE_COLOR = { 0.62f, 0.6f, 0.57f };
 	const float DUST_ROLL_SPEED_MAX = 40.0f;
 	const float OPPOSITE_DOT = -0.999f;
 
@@ -68,7 +69,8 @@ namespace
 		return { sinf(angle), 0.0f, cosf(angle) };
 	}
 
-	void HideModel(ModelRender& model)
+	template <class T>
+	void HideModel(T& model)
 	{
 		model.SetPosition({ 0.0f, HIDDEN_Y, 0.0f });
 		model.Update();
@@ -83,11 +85,17 @@ const SandSplash::DustParam SandSplash::TRAIL_DUST = {
 	25.0f, 0.0f, 15.0f, 10.0f, 40.0f, 20.0f, 60.0f, 0.8f, 1.3f, 1.9f, 0.7f, 1.1f, 0.0f, 0.35f
 };
 
-void SandSplash::Init(bool hasDust)
+const SandSplash::DustParam SandSplash::ROCKET_SMOKE = {
+	6.0f, 0.0f, 0.0f, 5.0f, 25.0f, 10.0f, 35.0f, 2.2f, 2.6f, 2.4f, 0.9f, 1.2f, 0.0f, 0.45f
+};
+
+void SandSplash::Init(int dustCount, bool hasBumps)
 {
-	m_hasDust = hasDust;
+	m_dustCount = min(max(dustCount, 0), DUST_COUNT);
+	m_hasDust = m_dustCount > 0;
 	if (m_hasDust) {
-		for (auto& dust : m_dusts) {
+		for (int i = 0; i < m_dustCount; i++) {
+			Dust& dust = m_dusts[i];
 			ModelInitData initData;
 			initData.m_tkmFilePath = DUST_MODEL_PATH;
 			initData.m_fxFilePath = DUST_SHADER_PATH;
@@ -98,8 +106,7 @@ void SandSplash::Init(bool hasDust)
 			initData.m_alphaBlendMode = AlphaBlendMode_Trans;
 			initData.m_isDepthWrite = false;
 			initData.m_cullMode = D3D12_CULL_MODE_NONE;
-			dust.model.InitForwardRendering(initData);
-			dust.model.SetShadowCasterFlag(false);
+			dust.model.Init(initData);
 			HideModel(dust.model);
 		}
 	}
@@ -107,6 +114,9 @@ void SandSplash::Init(bool hasDust)
 		particle.model.Init(GRAIN_MODEL_PATH);
 		particle.model.SetShadowCasterFlag(false);
 		HideModel(particle.model);
+	}
+	if (!hasBumps) {
+		return;
 	}
 	for (auto& bump : m_bumps) {
 		bump.model.Init(BUMP_MODEL_PATH);
@@ -150,10 +160,23 @@ void SandSplash::PlayTrail(const Vector3& position, const Vector3& backward)
 	}
 }
 
+void SandSplash::PlayRocketSmoke(const Vector3& position)
+{
+	if (!m_hasDust) {
+		return;
+	}
+	SpawnDust(position, ROCKET_SMOKE, ROCKET_SMOKE_COLOR);
+}
+
 void SandSplash::SpawnDust(const Vector3& origin, const DustParam& param)
 {
+	SpawnDust(origin, param, DUST_COLOR);
+}
+
+void SandSplash::SpawnDust(const Vector3& origin, const DustParam& param, const Vector3& color)
+{
 	Dust& dust = m_dusts[m_nextDust];
-	m_nextDust = (m_nextDust + 1) % DUST_COUNT;
+	m_nextDust = (m_nextDust + 1) % m_dustCount;
 
 	Vector3 side = RandomSide();
 	dust.position = origin + side * RandomRange(0.0f, param.radius);
@@ -169,7 +192,7 @@ void SandSplash::SpawnDust(const Vector3& origin, const DustParam& param)
 	dust.time = 0.0f;
 	dust.life = RandomRange(param.lifeMin, param.lifeMax);
 	dust.isActive = true;
-	dust.color = { DUST_COLOR.x, DUST_COLOR.y, DUST_COLOR.z, 0.0f };
+	dust.color = { color.x, color.y, color.z, 0.0f };
 	HideModel(dust.model);
 }
 
@@ -306,10 +329,8 @@ void SandSplash::Update(float deltaTime)
 	for (auto& bump : m_bumps) {
 		UpdateBump(bump, deltaTime);
 	}
-	if (m_hasDust) {
-		for (auto& dust : m_dusts) {
-			UpdateDust(dust, deltaTime);
-		}
+	for (int i = 0; i < m_dustCount; i++) {
+		UpdateDust(m_dusts[i], deltaTime);
 	}
 }
 
@@ -391,11 +412,9 @@ void SandSplash::Draw(RenderContext& rc)
 			bump.model.Draw(rc);
 		}
 	}
-	if (m_hasDust) {
-		for (auto& dust : m_dusts) {
-			if (dust.isActive && dust.delay <= 0.0f) {
-				dust.model.Draw(rc);
-			}
+	for (int i = 0; i < m_dustCount; i++) {
+		if (m_dusts[i].isActive && m_dusts[i].delay <= 0.0f) {
+			m_dusts[i].model.Draw(rc);
 		}
 	}
 }

@@ -78,7 +78,7 @@ private:
 
 	struct Jet
 	{
-		ModelRender flame;
+		ForwardModel flame;
 		int boneId = -1;
 		Vector3 fallbackOffset = Vector3::Zero;
 	};

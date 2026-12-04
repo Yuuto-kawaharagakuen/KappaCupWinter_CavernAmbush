@@ -318,6 +318,11 @@ void Game::UpdateBossDoor()
 	}
 }
 
+void Game::StartStageMove(bool isBack)
+{
+	StartTransition(isBack ? enTransition_Back : enTransition_Next, TUNNEL_FADE_TIME, TUNNEL_FADE_COLOR, TRANSITION_CAPTION);
+}
+
 void Game::StartTransition(EnTransition transition, float fadeTime, const Vector3& color, const wchar_t* caption)
 {
 	m_transition = transition;

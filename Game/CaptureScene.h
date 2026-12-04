@@ -70,4 +70,9 @@ private:
 	std::vector<float> m_timedShots;
 	float m_elapsed = 0.0f;
 	float m_killTime = 0.0f;
+	float m_rocketTime = 0.0f;
+	std::vector<float> m_stageMoveTimes;
+	int m_stageMoveIndex = 0;
+	std::vector<std::pair<Vector3, Vector3>> m_views;
+	bool m_isRocketFlying = false;
 };

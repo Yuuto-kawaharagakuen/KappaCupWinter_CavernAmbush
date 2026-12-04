@@ -22,8 +22,7 @@ namespace
 	const float EXPLODE_MIN_RATE = 0.4f;
 	const float PLAYER_AIM_HEIGHT = 100.0f;
 	const float SIGHT_START_HEIGHT = 20.0f;
-	const float FLASH_SCALE = 7.0f;
-	const int SAND_BURST_COUNT = 3;
+	const float EXPLOSION_SCALE = 0.7f;
 	const float EXPLODE_VOLUME = 1.0f;
 	const float EXPLODE_SOUND_RANGE = 4500.0f;
 }
@@ -111,13 +110,9 @@ void Grenade::Move(float deltaTime)
 
 void Grenade::Explode()
 {
-	Vector3 up = Vector3::AxisY;
 	EffectManager* effect = EffectManager::Get();
 	if (effect != nullptr) {
-		effect->PlayMuzzleFlash(m_position, up, FLASH_SCALE);
-		for (int i = 0; i < SAND_BURST_COUNT; i++) {
-			effect->PlayBulletImpact(m_position, up, true);
-		}
+		effect->PlayExplosion(m_position, EXPLOSION_SCALE);
 	}
 	SoundList::PlayAt(SoundId::GrenadeExplode, EXPLODE_VOLUME, m_position, EXPLODE_SOUND_RANGE);
 
