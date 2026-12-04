@@ -47,23 +47,119 @@
 		#([1000, -2150], [2000, -1550], [2650, -700])
 	)
 	global g_plateaus = #()
+	global G_BOSS_GATE_SCALE = 0.85
+	global G_BOSS_GATE_RECESS = 30.0
+	global G_BOSS_GATE_POST = 28.0
+	global G_HEADWALL_EMBED = 80.0
+	global G_SHELL_INSET = 43.0
+	global g_bossGateReport = #()
 	global g_gateCorridor = #(#([-3960, -780], [-3350, -780], [-2950, -450]), 170.0, -10.09, 400.0, 340.0)
 	local playerStartRaw = [-3450, -300]
 	local stageBackRaw = [-3800, -300]
 	local bossDoorRaw = [3880, 0]
-	local doorRaw = [4030, 0]
+	local gateRaw = [3950, 0]
 
 	local matSand = makeStageMat "M_CaveSand" "Ground079S_2K-JPG_Color.jpg" "Ground079S_2K-JPG_NormalDX.jpg"
 	local matWall = makeStageMat "M_CaveWall" "Rock061_2K-JPG_Color.jpg" "Rock061_2K-JPG_NormalDX.jpg"
 	local matCeil = makeStageMat "M_CaveCeiling" "Rock060_2K-JPG_Color.jpg" "Rock060_2K-JPG_NormalDX.jpg"
-	local matWood = makeStageMat "M_Wood" "T_Wood.png" ""
+	local matWood = makeStageMat "M_GateBeam" "props\\GateBeam.png" ""
 
 	local floorObj = buildFloor "Floor_Stage2" matSand matWall
 	local pillars = #(#([-600, 450], 150), #([350, 600], 130), #([2600, 280], 100))
 	local mounds = #(#([-900, -600], 100, 180), #([-1700, 2250], 90, 160), #([500, -2300], 110, 200), #([3200, 350], 90, 170), #([2400, 1900], 80, 150))
 	local shellObj = buildShell "Wall_Stage2" matWall matCeil pillars 30 mounds
-	local doorObj = makeDoor "Gate_Stage2" doorRaw 460 matWood
-
+	fn setBeamUV b =
+	(
+		local bmin = [1e9, 1e9, 1e9]
+		local bmax = [-1e9, -1e9, -1e9]
+		for i = 1 to (polyop.getNumVerts b) do
+		(
+			local p = polyop.getVert b i
+			for k = 1 to 3 do (bmin[k] = amin bmin[k] p[k]; bmax[k] = amax bmax[k] p[k])
+		)
+		local ext = bmax - bmin
+		local ax = if ext.x >= ext.y and ext.x >= ext.z then 1 else if ext.y >= ext.z then 2 else 3
+		local nf = polyop.getNumFaces b
+		polyop.setMapSupport b 1 true
+		local mv = 0
+		local total = 0
+		for f = 1 to nf do total += (polyop.getFaceDeg b f)
+		polyop.setNumMapVerts b 1 total
+		for f = 1 to nf do
+		(
+			local n = polyop.getFaceNormal b f
+			local na = if (abs n.x) > 0.5 then 1 else if (abs n.y) > 0.5 then 2 else 3
+			local ua = if na != ax then ax else (if ax == 3 then 1 else 3)
+			local va = 6 - na - ua
+			local ids = #()
+			for v in (polyop.getFaceVerts b f) do
+			(
+				local p = polyop.getVert b v
+				mv += 1
+				polyop.setMapVert b 1 mv [(p[ua] - bmin[ua]) / ext[ua], (p[va] - bmin[va]) / ext[va], 0]
+				append ids mv
+			)
+			polyop.setMapFace b 1 f ids
+		)
+	)
+	fn makeGateBlock x0 x1 y0 y1 z0 z1 matId uvSize =
+	(
+		local b = Box width:(x1 - x0) length:(y1 - y0) height:(z1 - z0) pos:[(x0 + x1) * 0.5, (y0 + y1) * 0.5, z0]
+		addModifier b (Uvwmap maptype:4 length:uvSize width:uvSize height:uvSize)
+		convertToPoly b
+		resetXForm b
+		convertToPoly b
+		polyop.setFaceMatID b #all matId
+		if matId == 3 do setBeamUV b
+		b
+	)
+	local gateTex = "props\\BossGate_Photo.jpg"
+	local matGateBody = makeStageMat "M_BossGate" gateTex ""
+	local before = objects as array
+	importFile ((systemTools.getEnvVariable "USERPROFILE") + "\\Downloads\\WoodenGate001.fbx") #noPrompt using:FBXIMP
+	local doorObj = (for o in objects where (findItem before o) == 0 and superclassof o == GeometryClass collect o)[1]
+	doorObj.name = "Gate_Stage2"
+	doorObj.parent = undefined
+	bakeAtOrigin doorObj
+	local srcBox = nodeGetBoundingBox doorObj (matrix3 1)
+	local srcSize = srcBox[2] - srcBox[1]
+	local gateScale = G_BOSS_GATE_SCALE
+	local gateX = gateRaw.x * G_SCALE
+	local gateY = gateRaw.y * G_SCALE
+	local floorZ = (floorHeight gateRaw.x gateRaw.y) * G_SCALE
+	local doorBottom = floorZ - 4.0
+	local doorHalf = srcSize.y * gateScale * 0.5
+	local doorTop = doorBottom + srcSize.z * gateScale
+	local srcBase = [(srcBox[1].x + srcBox[2].x) * 0.5, (srcBox[1].y + srcBox[2].y) * 0.5, srcBox[1].z]
+	for v = 1 to (polyop.getNumVerts doorObj) do
+	(
+		local q = polyop.getVert doorObj v
+		polyop.setVert doorObj v (((q - srcBase) * gateScale) + [gateX, gateY, doorBottom])
+	)
+	polyop.setFaceMatID doorObj #all 1
+	local halfRaw = 0.0
+	while (caveSDF gateRaw.x (gateRaw.y + halfRaw + 10.0)) > 0 do halfRaw += 10.0
+	local headFront = gateX - G_BOSS_GATE_RECESS
+	local headBack = gateX + G_BOSS_GATE_RECESS + 60.0
+	local wallSide = halfRaw * G_SCALE + G_HEADWALL_EMBED
+	local wallTop = (ceilHeight gateRaw.x gateRaw.y) * G_SCALE + G_HEADWALL_EMBED
+	local postHalf = doorHalf + G_BOSS_GATE_POST
+	local lintelHalf = postHalf + 30.0
+	local gateParts = #(
+		makeGateBlock headFront headBack (gateY + doorHalf) (gateY + wallSide) (floorZ - 30.0) wallTop 2 350.0,
+		makeGateBlock headFront headBack (gateY - wallSide) (gateY - doorHalf) (floorZ - 30.0) wallTop 2 350.0,
+		makeGateBlock headFront headBack (gateY - doorHalf) (gateY + doorHalf) doorTop wallTop 2 350.0,
+		makeGateBlock (headFront - 30.0) (headFront + 4.0) (gateY + doorHalf - 4.0) (gateY + postHalf) (floorZ - 20.0) (doorTop + 4.0) 3 120.0,
+		makeGateBlock (headFront - 30.0) (headFront + 4.0) (gateY - postHalf) (gateY - doorHalf + 4.0) (floorZ - 20.0) (doorTop + 4.0) 3 120.0,
+		makeGateBlock (headFront - 36.0) (headFront + 4.0) (gateY - lintelHalf) (gateY + lintelHalf) (doorTop + 4.0) (doorTop + 40.0) 3 120.0
+	)
+	for b in gateParts do polyop.attach doorObj b
+	local matGate = Multimaterial name:"M_Gate_Stage2" numsubs:3
+	matGate[1] = matGateBody
+	matGate[2] = matWall
+	matGate[3] = matWood
+	doorObj.material = matGate
+	g_bossGateReport = #(gateScale, srcSize, doorHalf, doorTop - floorZ, halfRaw, wallTop, lintelHalf, doorTop + 40.0)
 	local root = Dummy name:"Stage2" pos:[0,0,0] boxsize:[200,200,200]
 	for o in #(floorObj, shellObj, doorObj) do o.parent = root
 	addStagePoint "PlayerStartDive" playerStartRaw 5 root
@@ -84,7 +180,7 @@
 		#("Light_LampRed", [1500, 1700], 260),
 		#("Light_Lamp", [1800, 0], 220),
 		#("Light_LampRed", [2850, -150], 260),
-		#("Light_Lamp", [3650, 0], 200)
+		#("Light_Lamp", [3790, 0], 230)
 	)
 	addStageLights lightData root
 
@@ -120,7 +216,12 @@
 	writeStageMap rep 100.0
 	writeClearance rep "start" playerStartRaw
 	writeClearance rep "bossDoor" bossDoorRaw
-	for d in lightData do writeClearance rep d[1] d[2]
+	format "boss gate scale:% src:% doorHalf:% doorHeight:% sectionHalfRaw:% wallTop:% lintelHalf:% lintelTop:%\n" g_bossGateReport[1] g_bossGateReport[2] g_bossGateReport[3] g_bossGateReport[4] g_bossGateReport[5] g_bossGateReport[6] g_bossGateReport[7] g_bossGateReport[8] to:rep
+	for yy in #(0.0, 150.0, 220.0, 250.0, 280.0, 300.0) do
+	(
+		local cz = (ceilHeight gateRaw.x yy) * G_SCALE - G_SHELL_INSET
+		format "gate section y:% world:% visibleCeil:% floor:%\n" yy (yy * G_SCALE) cz ((floorHeight gateRaw.x yy) * G_SCALE) to:rep
+	)	for d in lightData do writeClearance rep d[1] d[2]
 	writePropReport rep lightData propClusters propPoints
 	local minNormalZ = 1.0
 	for f = 1 to (polyop.getNumFaces floorObj) do minNormalZ = amin minNormalZ (polyop.getFaceNormal floorObj f).z

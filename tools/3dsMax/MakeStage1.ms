@@ -425,6 +425,40 @@
 	resetXForm gateObj
 	convertToPoly gateObj
 
+	fn setBeamUV b =
+	(
+		local bmin = [1e9, 1e9, 1e9]
+		local bmax = [-1e9, -1e9, -1e9]
+		for i = 1 to (polyop.getNumVerts b) do
+		(
+			local p = polyop.getVert b i
+			for k = 1 to 3 do (bmin[k] = amin bmin[k] p[k]; bmax[k] = amax bmax[k] p[k])
+		)
+		local ext = bmax - bmin
+		local ax = if ext.x >= ext.y and ext.x >= ext.z then 1 else if ext.y >= ext.z then 2 else 3
+		local nf = polyop.getNumFaces b
+		polyop.setMapSupport b 1 true
+		local mv = 0
+		local total = 0
+		for f = 1 to nf do total += (polyop.getFaceDeg b f)
+		polyop.setNumMapVerts b 1 total
+		for f = 1 to nf do
+		(
+			local n = polyop.getFaceNormal b f
+			local na = if (abs n.x) > 0.5 then 1 else if (abs n.y) > 0.5 then 2 else 3
+			local ua = if na != ax then ax else (if ax == 3 then 1 else 3)
+			local va = 6 - na - ua
+			local ids = #()
+			for v in (polyop.getFaceVerts b f) do
+			(
+				local p = polyop.getVert b v
+				mv += 1
+				polyop.setMapVert b 1 mv [(p[ua] - bmin[ua]) / ext[ua], (p[va] - bmin[va]) / ext[va], 0]
+				append ids mv
+			)
+			polyop.setMapFace b 1 f ids
+		)
+	)
 	fn makeGateBlock x0 x1 y0 y1 z0 z1 matId uvSize =
 	(
 		local b = Box width:(x1 - x0) length:(y1 - y0) height:(z1 - z0) pos:[(x0 + x1) * 0.5, (y0 + y1) * 0.5, z0]
@@ -433,6 +467,7 @@
 		resetXForm b
 		convertToPoly b
 		polyop.setFaceMatID b #all matId
+		if matId == 3 do setBeamUV b
 		b
 	)
 	local wallTop = alcoveCeilW + G_HEADWALL_EMBED
@@ -447,7 +482,7 @@
 	for p in gateParts do polyop.attach gateObj p
 	local matGateWood = DirectX_9_Shader name:"M_GateBeam"
 	matGateWood.effectFile = g_fxFile
-	matGateWood.g_albedo = openBitmap (g_texDir + "T_Wood.png")
+	matGateWood.g_albedo = openBitmap (g_texDir + "props\\GateBeam.png")
 	local matGate = Multimaterial name:"M_Gate_Stage1" numsubs:3
 	matGate[1] = gateObj.material
 	matGate[2] = matWall
