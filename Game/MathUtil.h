@@ -39,4 +39,17 @@ namespace MathUtil
 	{
 		return Math::RadToDeg(atan2f(direction.x, direction.z));
 	}
+
+	inline void DropTinyMove(Vector3& moveSpeed, float deltaTime)
+	{
+		const float minStep = 0.01f;
+		if (fabsf(moveSpeed.y * deltaTime) < minStep) {
+			moveSpeed.y = 0.0f;
+		}
+		float stepXZ = sqrtf(moveSpeed.x * moveSpeed.x + moveSpeed.z * moveSpeed.z) * deltaTime;
+		if (stepXZ < minStep) {
+			moveSpeed.x = 0.0f;
+			moveSpeed.z = 0.0f;
+		}
+	}
 }

@@ -63,6 +63,7 @@ namespace
 	const Vector3 GUN_MUZZLE_LOCAL = { -1.41f, -5.4f, 51.9f };
 	const float AIM_RAY_LENGTH = 3000.0f;
 	const float AIM_MIN_DISTANCE = 60.0f;
+	const float MIN_SWEEP_LENGTH = 0.01f;
 	const float GUN_KICK_DECAY = 11.0f;
 	const float GUN_KICK_BACK = 6.0f;
 	const float GUN_KICK_UP = 1.5f;
@@ -438,7 +439,7 @@ bool Player::IsDiveHeadBlocked(const Vector3& from, const Vector3& to) const
 {
 	Vector3 move = to - from;
 	move.y = 0.0f;
-	if (move.LengthSq() < FLT_EPSILON) {
+	if (move.LengthSq() < MIN_SWEEP_LENGTH * MIN_SWEEP_LENGTH) {
 		return false;
 	}
 	float headOffset = DIVE_HEAD_CHECK_TOP - DIVE_HEAD_CHECK_RADIUS;
@@ -543,6 +544,7 @@ void Player::Move()
 	m_moveSpeed.y -= GRAVITY * deltaTime;
 
 	Vector3 prevPosition = m_position;
+	MathUtil::DropTinyMove(m_moveSpeed, deltaTime);
 	m_position = charaCon.Execute(m_moveSpeed, deltaTime);
 	if (m_isDiveBody) {
 		Vector3 limited = LimitDiveMove(prevPosition, m_position);

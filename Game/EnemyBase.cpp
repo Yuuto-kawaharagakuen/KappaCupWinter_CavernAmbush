@@ -152,6 +152,7 @@ void EnemyBase::UpdateModel()
 		}
 		m_moveSpeed.y -= GRAVITY * deltaTime;
 	}
+	MathUtil::DropTinyMove(m_moveSpeed, deltaTime);
 	m_position = m_charaCon.Execute(m_moveSpeed, deltaTime);
 
 	float scale = m_modelScale * (m_damageFlashTimer > 0.0f ? DAMAGE_SCALE : 1.0f);
