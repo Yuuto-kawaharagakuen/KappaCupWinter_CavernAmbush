@@ -178,6 +178,7 @@ private:
 	bool m_canRush = true;
 	float m_rushStop = 300.0f;
 	float m_staggerTimer = 0.0f;
+	float m_staggerImmuneTimer = 0.0f;
 	float m_flinch = 0.0f;
 	bool m_wasPlayerUnderground = false;
 	float m_lookTimer = 0.0f;

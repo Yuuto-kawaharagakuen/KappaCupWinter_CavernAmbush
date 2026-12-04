@@ -139,6 +139,8 @@ namespace
 	const float MISS_OFFSET_MIN = 55.0f;
 	const float MISS_OFFSET_RANGE = 40.0f;
 	const float STAGGER_TIME = 0.45f;
+	const float STAGGER_IMMUNE_TIME = 1.2f;
+	const float STAGGER_TURN_RATE = 0.6f;
 	const float FLINCH_ANGLE = 12.0f;
 	const float FLINCH_RECOVER_SPEED = 7.0f;
 	const float STAGGER_SHOT_DELAY = 0.35f;
@@ -341,8 +343,13 @@ void Soldier::UpdateAlive()
 	m_isCrouching = false;
 	UpdatePendingAlert(deltaTime);
 
+	if (m_staggerImmuneTimer > 0.0f) {
+		m_staggerImmuneTimer -= deltaTime;
+	}
 	if (m_staggerTimer > 0.0f) {
 		m_staggerTimer -= deltaTime;
+		bool canSee = m_player != nullptr && !isPlayerUnderground;
+		TurnTo(canSee ? m_player->GetPosition() : m_lastKnownPosition, deltaTime * STAGGER_TURN_RATE);
 	}
 	else {
 		switch (m_state) {
@@ -1058,8 +1065,9 @@ void Soldier::OnDamage()
 		m_coverPhase = enCoverPhase_None;
 		m_coverSearchTimer = 0.0f;
 	}
-	if (!m_isSteady) {
+	if (!m_isSteady && m_staggerImmuneTimer <= 0.0f) {
 		m_staggerTimer = STAGGER_TIME;
+		m_staggerImmuneTimer = STAGGER_TIME + STAGGER_IMMUNE_TIME;
 		m_currentAnimation = enAnimationClip_Num;
 		m_flinch = m_type == enType_Shield ? 1.0f : 0.0f;
 		StopBurst(STAGGER_SHOT_DELAY);
