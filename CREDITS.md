@@ -28,6 +28,24 @@
 - ライセンス: CC0
 - ゲーム用に変更: 盾持ち兵の右手の骨に結合
 
+### Character (Type Tactical Man 1)（隊長のモデル）
+- 作者: LokitoBlu
+- 配布元: https://sketchfab.com/3d-models/character-type-tactical-man-1-7c3df60ec3cd4477a3dd365e0cf2acc2
+- ライセンス: CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）
+- ゲーム用に変更: Mixamo で骨とアニメーションを付け、ポリゴン削減、ロケットランチャーを担ぐ・構える・撃つ・リロードの動きを追加、テクスチャの縮小
+
+### RPG 7 (Free Model)（隊長のロケットランチャー）
+- 作者: javadbayat
+- 配布元: Sketchfab（「RPG 7 (Free Model)」）
+- ライセンス: CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）
+- ゲーム用に変更: 発射筒と弾頭を分けて隊長の手に結合、ロケット弾として飛ばす、テクスチャの縮小
+
+### Weathered Wooden Gate - Very Low Poly 3D Model（ボス部屋へ続くゲート）
+- 作者: leafarcherart
+- 配布元: https://www.cgtrader.com/free-3d-models/exterior/landscape/weathered-wooden-gate-very-low-poly-3d-model
+- ライセンス: CGTrader Royalty Free License（no AI）
+- ゲーム用に変更: 縮小、木の枠と岩の壁を追加（テクスチャは配布元のもの）
+
 ### Poly Haven（アジトの小物）
 - 配布元: https://polyhaven.com/ （CC0）
 - ammo_box / wooden_military_crate / old_military_crate / stick_grenade / machete / hand_truck / large_castle_door / stone_fire_pit / brass_pot_01 / pot_enamel_01 / ceramic_pot / wooden_bucket_01 / wooden_stool_02 / small_wooden_table_01 / wooden_bookshelf_worn / bolt_action_rifle_7_62 / wooden_handle_saber / wicker_basket_01 / dry_branches_medium_01
