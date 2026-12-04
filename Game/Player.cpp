@@ -55,7 +55,7 @@ namespace
 	const float GUN_AIM_YAW = 2.0f;
 	const Vector3 ADS_OFFSET = { 0.0f, 0.0f, 9.0f };
 	const float ADS_TIME = 0.18f;
-	const float ADS_TURN_RATE = 0.12f;
+	const float ADS_TURN_RATE = 0.18f;
 	const float ADS_MOVE_RATE = 0.5f;
 	const float ADS_KICK_RATE = 0.3f;
 	const float ADS_SWAY_RATE = 0.15f;
