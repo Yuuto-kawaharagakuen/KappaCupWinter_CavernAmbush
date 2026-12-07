@@ -46,6 +46,7 @@ private:
 	void UpdateTransition();
 	void UpdateExit();
 	void UpdateSoldiers();
+	void UpdateObjectives();
 	void UpdateBossDoor();
 	void StartTransition(EnTransition transition, float fadeTime, const Vector3& color, const wchar_t* caption);
 	bool IsNear(const Vector3& position, float radius) const;

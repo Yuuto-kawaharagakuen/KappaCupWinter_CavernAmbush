@@ -28,10 +28,9 @@ public:
 	}
 	void SetEnemyCount(int count, bool hasEnemies);
 	void ShowAreaTitle(const wchar_t* label, const wchar_t* name, float delay);
-	void SetKeyVisible(bool isVisible)
-	{
-		m_isKeyVisible = isVisible;
-	}
+	void SetObjective(int index, const wchar_t* text, bool isDone);
+
+	static const int OBJECTIVE_NUM = 3;
 
 private:
 	static const int AMMO_PIP_NUM = 10;
@@ -65,6 +64,19 @@ private:
 		bool isDim;
 	};
 
+	struct ObjectiveLine
+	{
+		FontRender font;
+		SpriteRender box;
+		SpriteRender boxChecked;
+		SpriteRender strike;
+		std::wstring text;
+		float alpha = 0.0f;
+		float strikeRate = 0.0f;
+		bool isVisible = false;
+		bool isDone = false;
+	};
+
 	struct DamagePopup
 	{
 		FontRender font;
@@ -95,6 +107,7 @@ private:
 	void UpdateMessage(float deltaTime);
 	void InitStageInfo();
 	void UpdateBossHp(float deltaTime);
+	void UpdateObjectives(float deltaTime);
 	void InitAreaTitle();
 	void UpdateAreaTitle(float deltaTime);
 
@@ -106,8 +119,7 @@ private:
 	const wchar_t* m_stageLabel = L"";
 	bool m_isEnemyCountVisible = false;
 	bool m_isHidden = false;
-	FontRender m_keyText;
-	bool m_isKeyVisible = false;
+	ObjectiveLine m_objectives[OBJECTIVE_NUM];
 
 	SpriteRender m_bossBarBack;
 	SpriteRender m_bossBarLag;

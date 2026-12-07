@@ -134,6 +134,15 @@ bool CaptureScene::Start()
 		NewGO<Game>(0, ObjectName::GAME);
 		return true;
 	}
+	if (m_subject == L"objective") {
+		m_isTimed = true;
+		m_objectiveKillTime = 4.0f;
+		m_objectiveKeyTime = 5.5f;
+		m_timedShots = { 3.0f, 4.1f, 4.5f, 5.0f, 5.7f, 6.5f };
+		GameFlow::Get()->StartNewGame();
+		NewGO<Game>(0, ObjectName::GAME);
+		return true;
+	}
 	if (m_subject == L"fade") {
 		m_isTimed = true;
 		m_timedShots = { 2.0f };
@@ -324,6 +333,17 @@ void CaptureScene::Update()
 				}
 				return true;
 			});
+		}
+		if (m_objectiveKillTime > 0.0f && m_elapsed >= m_objectiveKillTime) {
+			m_objectiveKillTime = 0.0f;
+			QueryGOs<EnemyBase>(ObjectName::ENEMY, [](EnemyBase* enemy) {
+				enemy->Damage(100000, Vector3::AxisZ);
+				return true;
+			});
+		}
+		if (m_objectiveKeyTime > 0.0f && m_elapsed >= m_objectiveKeyTime) {
+			m_objectiveKeyTime = 0.0f;
+			GameFlow::Get()->SetHasKey(true);
 		}
 		if (m_stageMoveIndex < static_cast<int>(m_stageMoveTimes.size()) && m_elapsed >= m_stageMoveTimes[m_stageMoveIndex]) {
 			Game* game = FindGO<Game>(ObjectName::GAME);

@@ -137,9 +137,23 @@ namespace
 	const float ENEMY_COUNT_SCALE = 0.6f;
 	const Vector4 ENEMY_COUNT_COLOR = { 1.0f, 1.0f, 1.0f, 0.85f };
 	const Vector4 ENEMY_CLEAR_COLOR = { 0.55f, 1.0f, 0.55f, 1.0f };
-	const Vector3 KEY_TEXT_POSITION = { -900.0f, 352.0f, 0.0f };
-	const float KEY_TEXT_SCALE = 0.6f;
-	const Vector4 KEY_TEXT_COLOR = { 1.0f, 0.85f, 0.3f, 1.0f };
+	const float OBJECTIVE_TEXT_X = -864.0f;
+	const float OBJECTIVE_TOP_Y = 348.0f;
+	const float OBJECTIVE_ROW_SPACING = 36.0f;
+	const float OBJECTIVE_TEXT_SCALE = 0.55f;
+	const float OBJECTIVE_CHAR_WIDTH = 27.0f;
+	const float OBJECTIVE_STRIKE_OFFSET_Y = -16.0f;
+	const float OBJECTIVE_BOX_OFFSET_Y = -15.0f;
+	const float OBJECTIVE_BOX_X = -884.0f;
+	const Vector2 OBJECTIVE_BOX_SIZE = { 30.0f, 30.0f };
+	const float OBJECTIVE_STRIKE_BASE_WIDTH = 100.0f;
+	const float OBJECTIVE_STRIKE_HEIGHT = 3.0f;
+	const float OBJECTIVE_STRIKE_TIME = 0.35f;
+	const float OBJECTIVE_FADE_SPEED = 6.0f;
+	const Vector4 OBJECTIVE_TEXT_COLOR = { 1.0f, 1.0f, 1.0f, 0.95f };
+	const Vector4 OBJECTIVE_DONE_COLOR = { 0.55f, 1.0f, 0.55f, 0.7f };
+	const Vector4 OBJECTIVE_BOX_COLOR = { 1.0f, 0.85f, 0.5f, 1.0f };
+	const Vector4 OBJECTIVE_DONE_BOX_COLOR = { 0.55f, 1.0f, 0.55f, 1.0f };
 
 	const float BOSS_BAR_Y = 380.0f;
 	const Vector2 BOSS_BAR_SIZE = { 640.0f, 16.0f };
@@ -438,7 +452,51 @@ void PlayerUI::Update()
 	UpdateScope();
 	UpdateMessage(deltaTime);
 	UpdateBossHp(deltaTime);
+	UpdateObjectives(deltaTime);
 	UpdateAreaTitle(deltaTime);
+}
+
+void PlayerUI::SetObjective(int index, const wchar_t* text, bool isDone)
+{
+	if (index < 0 || index >= OBJECTIVE_NUM) {
+		return;
+	}
+	ObjectiveLine& line = m_objectives[index];
+	if (text == nullptr) {
+		line.isVisible = false;
+		return;
+	}
+	if (!line.isVisible || line.text != text) {
+		if (!line.isVisible) {
+			line.alpha = 0.0f;
+		}
+		line.text = text;
+		line.font.SetText(text);
+		line.isVisible = true;
+	}
+	line.isDone = isDone;
+}
+
+void PlayerUI::UpdateObjectives(float deltaTime)
+{
+	for (auto& line : m_objectives) {
+		line.alpha = MathUtil::Damp(line.alpha, line.isVisible ? 1.0f : 0.0f, OBJECTIVE_FADE_SPEED, deltaTime);
+		if (line.isDone) {
+			line.strikeRate = min(1.0f, line.strikeRate + deltaTime / OBJECTIVE_STRIKE_TIME);
+		}
+		else {
+			line.strikeRate = 0.0f;
+		}
+		const Vector4& color = line.isDone ? OBJECTIVE_DONE_COLOR : OBJECTIVE_TEXT_COLOR;
+		SetTextAlpha(line.font, color, line.alpha);
+		SpriteRender& box = line.isDone ? line.boxChecked : line.box;
+		box.SetMulColor(WithAlpha(line.isDone ? OBJECTIVE_DONE_BOX_COLOR : OBJECTIVE_BOX_COLOR, line.alpha));
+		box.Update();
+		float width = static_cast<float>(line.text.size()) * OBJECTIVE_CHAR_WIDTH;
+		line.strike.SetScale({ width / OBJECTIVE_STRIKE_BASE_WIDTH * MathUtil::SmoothStep(line.strikeRate), 1.0f, 1.0f });
+		line.strike.SetMulColor(WithAlpha(OBJECTIVE_DONE_COLOR, line.alpha));
+		line.strike.Update();
+	}
 }
 
 void PlayerUI::InitGuide()
@@ -854,8 +912,20 @@ void PlayerUI::Render(RenderContext& rc)
 	if (m_isEnemyCountVisible) {
 		m_enemyCountText.Draw(rc);
 	}
-	if (m_isKeyVisible) {
-		m_keyText.Draw(rc);
+	for (auto& line : m_objectives) {
+		if (line.alpha <= 0.01f) {
+			continue;
+		}
+		if (line.isDone) {
+			line.boxChecked.Draw(rc);
+		}
+		else {
+			line.box.Draw(rc);
+		}
+		line.font.Draw(rc);
+		if (line.strikeRate > 0.0f) {
+			line.strike.Draw(rc);
+		}
 	}
 	if (m_bossAlpha > 0.01f) {
 		m_bossBarBack.Draw(rc);
@@ -868,7 +938,18 @@ void PlayerUI::Render(RenderContext& rc)
 void PlayerUI::InitStageInfo()
 {
 	InitText(m_enemyCountText, L"", ENEMY_COUNT_POSITION, ENEMY_COUNT_SCALE, ENEMY_COUNT_COLOR, enFontType::Bold);
-	InitText(m_keyText, L"隊長のカギ", KEY_TEXT_POSITION, KEY_TEXT_SCALE, KEY_TEXT_COLOR, enFontType::Bold);
+	for (int i = 0; i < OBJECTIVE_NUM; i++) {
+		ObjectiveLine& line = m_objectives[i];
+		float y = OBJECTIVE_TOP_Y - OBJECTIVE_ROW_SPACING * i;
+		InitText(line.font, L"", MakePosition(OBJECTIVE_TEXT_X, y), OBJECTIVE_TEXT_SCALE, WithAlpha(OBJECTIVE_TEXT_COLOR, 0.0f), enFontType::Bold);
+		Vector3 boxPosition = MakePosition(OBJECTIVE_BOX_X, y + OBJECTIVE_BOX_OFFSET_Y);
+		InitSprite(line.box, "Assets/sprite/UI_CheckBox.DDS", OBJECTIVE_BOX_SIZE, boxPosition);
+		InitSprite(line.boxChecked, "Assets/sprite/UI_CheckBoxOn.DDS", OBJECTIVE_BOX_SIZE, boxPosition);
+		line.strike.Init("Assets/sprite/UI_White.DDS", OBJECTIVE_STRIKE_BASE_WIDTH, OBJECTIVE_STRIKE_HEIGHT);
+		line.strike.SetPivot({ 0.0f, 0.5f });
+		line.strike.SetPosition(MakePosition(OBJECTIVE_TEXT_X, y + OBJECTIVE_STRIKE_OFFSET_Y));
+		line.strike.Update();
+	}
 
 	SpriteRender* bars[] = { &m_bossBarBack, &m_bossBarLag, &m_bossBar };
 	const Vector4 colors[] = { HP_BAR_BACK_COLOR, BOSS_LAG_COLOR, BOSS_BAR_COLOR };

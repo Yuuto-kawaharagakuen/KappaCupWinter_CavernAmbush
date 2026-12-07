@@ -165,3 +165,33 @@ New-ButtonIcon "UI_ButtonB" "B" 200 45 40 $false
 New-ButtonIcon "UI_ButtonX" "X" 40 95 200 $false
 New-ButtonIcon "UI_ButtonLT" "LT" 70 70 78 $true
 New-ButtonIcon "UI_ButtonRT" "RT" 70 70 78 $true
+
+function New-CheckBox([string]$name, [bool]$isChecked) {
+	$bmp, $g = New-Canvas 64 64
+	$box = New-RoundPath 8 12 44 44 7
+	$shadow = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(150, 0, 0, 0)), 9
+	$g.DrawPath($shadow, $box)
+	$pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), 5
+	$g.DrawPath($pen, $box)
+	if ($isChecked) {
+		$points = [System.Drawing.PointF[]]@(
+			(New-Object System.Drawing.PointF 17, 32),
+			(New-Object System.Drawing.PointF 29, 45),
+			(New-Object System.Drawing.PointF 56, 8)
+		)
+		$checkShadow = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(150, 0, 0, 0)), 12
+		$checkShadow.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+		$checkShadow.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+		$checkShadow.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+		$g.DrawLines($checkShadow, $points)
+		$check = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), 7
+		$check.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+		$check.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+		$check.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+		$g.DrawLines($check, $points)
+	}
+	Save-Png $bmp $g $name
+}
+
+New-CheckBox "UI_CheckBox" $false
+New-CheckBox "UI_CheckBoxOn" $true

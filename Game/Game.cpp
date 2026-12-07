@@ -166,8 +166,10 @@ bool Game::Start()
 void Game::SpawnSoldiers(float fallbackY)
 {
 	int stage = m_flow->GetCurrentStage();
+	for (int i = 0; i < GameFlow::MAX_STAGES; i++) {
+		m_flow->SetSoldierCount(i, STAGE_SOLDIERS[i].count);
+	}
 	const StageSoldiers& list = STAGE_SOLDIERS[stage];
-	m_flow->SetSoldierCount(stage, list.count);
 	for (int i = 0; i < list.count; i++) {
 		if (m_flow->IsSoldierKilled(stage, i)) {
 			continue;
@@ -244,7 +246,52 @@ void Game::UpdateSoldiers()
 	}
 	int stage = m_flow->GetCurrentStage();
 	m_playerUI->SetEnemyCount(m_flow->GetRemainingSoldiers(stage), STAGE_SOLDIERS[stage].count > 0);
-	m_playerUI->SetKeyVisible(m_flow->HasKey());
+	UpdateObjectives();
+}
+
+void Game::UpdateObjectives()
+{
+	int stage = m_flow->GetCurrentStage();
+	if (m_flow->IsBossStage(stage)) {
+		m_playerUI->SetObjective(0, L"賊の頭目を倒す", m_boss != nullptr && m_boss->IsDead());
+		m_playerUI->SetObjective(1, nullptr, false);
+		m_playerUI->SetObjective(2, nullptr, false);
+		return;
+	}
+	int stage1Remaining = m_flow->GetRemainingSoldiers(0);
+	int stage2Remaining = m_flow->GetRemainingSoldiers(1);
+	int remaining = stage1Remaining + stage2Remaining;
+	wchar_t soldierText[64];
+	if (remaining > 0) {
+		swprintf_s(soldierText, L"兵士を全滅させる  あと %d人", remaining);
+	}
+	else {
+		swprintf_s(soldierText, L"兵士を全滅させる");
+	}
+	m_playerUI->SetObjective(0, soldierText, remaining == 0);
+
+	bool hasKey = m_flow->HasKey();
+	m_playerUI->SetObjective(1, L"ボス部屋へのカギを入手する", hasKey);
+
+	bool isReady = remaining == 0 && hasKey;
+	const wchar_t* next = nullptr;
+	if (stage == 0) {
+		if (isReady) {
+			next = L"ステージ2の奥の扉へ向かう";
+		}
+		else if (stage1Remaining == 0) {
+			next = L"次のステージに向かう";
+		}
+	}
+	else {
+		if (isReady) {
+			next = L"奥の扉からボス部屋へ向かう";
+		}
+		else if (stage2Remaining == 0 && stage1Remaining > 0) {
+			next = L"ステージ1に戻る";
+		}
+	}
+	m_playerUI->SetObjective(2, next, false);
 }
 
 void Game::UpdateBgm()
