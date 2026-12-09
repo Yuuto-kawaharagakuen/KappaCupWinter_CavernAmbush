@@ -3,6 +3,7 @@
 #include "Player.h"
 #include "MathUtil.h"
 #include "Boss.h"
+#include "DisplayFont.h"
 
 namespace
 {
@@ -116,14 +117,14 @@ namespace
 	const float RELOAD_COUNT_SCALE = 0.85f;
 	const float RELOAD_FADE_SPEED = 8.0f;
 
-	const float POPUP_LIFE = 0.85f;
-	const float POPUP_FADE_START = 0.45f;
-	const float POPUP_RISE = 70.0f;
-	const float POPUP_SCALE = 0.85f;
-	const float POPUP_KILL_SCALE = 1.15f;
-	const float POPUP_POP_TIME = 0.1f;
+	const float POPUP_LIFE = 1.2f;
+	const float POPUP_FADE_START = 0.8f;
+	const float POPUP_RISE = 40.0f;
+	const float POPUP_SCALE = 0.9f;
+	const float POPUP_BUMP = 0.45f;
+	const float POPUP_BUMP_TIME = 0.12f;
+	const float POPUP_FOLLOW_RATE = 12.0f;
 	const Vector4 POPUP_COLOR = { 1.0f, 0.86f, 0.35f, 1.0f };
-	const Vector4 POPUP_KILL_COLOR = { 1.0f, 0.4f, 0.25f, 1.0f };
 	const float POPUP_HEIGHT_OFFSET = 30.0f;
 
 	const float MESSAGE_Y = 240.0f;
@@ -169,8 +170,8 @@ namespace
 	const float AREA_LABEL_Y = -250.0f;
 	const float AREA_NAME_Y = -295.0f;
 	const float AREA_LINE_Y = -385.0f;
-	const float AREA_LABEL_SCALE = 0.7f;
-	const float AREA_NAME_SCALE = 1.3f;
+	const float AREA_LABEL_SCALE = 0.7f * DisplayFont::SCALE;
+	const float AREA_NAME_SCALE = 1.4f * DisplayFont::SCALE;
 	const Vector2 AREA_LINE_SIZE = { 560.0f, 3.0f };
 	const Vector2 AREA_SHADE_SIZE = { 1100.0f, 360.0f };
 	const Vector3 AREA_SHADE_POSITION = { -640.0f, -330.0f, 0.0f };
@@ -264,9 +265,9 @@ void PlayerUI::InitAreaTitle()
 {
 	InitSprite(m_areaShade, "Assets/sprite/UI_Shade.DDS", AREA_SHADE_SIZE, AREA_SHADE_POSITION);
 	InitSprite(m_areaLine, "Assets/sprite/UI_White.DDS", AREA_LINE_SIZE, MakePosition(AREA_LEFT, AREA_LINE_Y));
-	m_areaLabel.SetFontType(enFontType::Bold);
+	m_areaLabel.SetFontType(DisplayFont::TYPE);
 	m_areaLabel.SetScale(AREA_LABEL_SCALE);
-	m_areaName.SetFontType(enFontType::Bold);
+	m_areaName.SetFontType(DisplayFont::TYPE);
 	m_areaName.SetScale(AREA_NAME_SCALE);
 	UpdateAreaTitle(0.0f);
 }
@@ -385,32 +386,47 @@ void PlayerUI::InitReload()
 	InitText(m_reloadCount, L"", RELOAD_COUNT_POSITION, RELOAD_COUNT_SCALE, WHITE, enFontType::Bold);
 }
 
-void PlayerUI::NotifyHit(const Vector3& worldPosition, int damage, bool isKill)
+void PlayerUI::NotifyHit(const void* source, const Vector3& worldPosition, int damage, bool isKill)
 {
 	m_hitTimer = HIT_TIME;
 	m_isHitKill = isKill;
 
-	DamagePopup* target = &m_damagePopups[0];
+	Vector3 position = worldPosition;
+	position.y += POPUP_HEIGHT_OFFSET;
+
+	DamagePopup* target = nullptr;
 	for (auto& popup : m_damagePopups) {
-		if (!popup.isActive) {
+		if (popup.isActive && popup.source == source) {
 			target = &popup;
 			break;
 		}
-		if (popup.timer > target->timer) {
-			target = &popup;
+	}
+	if (target == nullptr) {
+		target = &m_damagePopups[0];
+		for (auto& popup : m_damagePopups) {
+			if (!popup.isActive) {
+				target = &popup;
+				break;
+			}
+			if (popup.timer > target->timer) {
+				target = &popup;
+			}
 		}
+		target->source = source;
+		target->total = 0;
+		target->worldPosition = position;
+		target->isActive = true;
 	}
 
-	wchar_t text[16];
-	swprintf_s(text, L"%d", damage);
-	target->font.SetText(text);
-	target->worldPosition = worldPosition;
-	target->worldPosition.y += POPUP_HEIGHT_OFFSET;
+	target->total += damage;
+	target->targetPosition = position;
 	target->timer = 0.0f;
-	target->scale = isKill ? POPUP_KILL_SCALE : POPUP_SCALE;
-	target->digits = CountDigits(damage);
-	target->font.SetColor(isKill ? POPUP_KILL_COLOR : POPUP_COLOR);
-	target->isActive = true;
+	target->bumpTimer = 0.0f;
+	target->digits = CountDigits(target->total);
+
+	wchar_t text[16];
+	swprintf_s(text, L"%d", target->total);
+	target->font.SetText(text);
 }
 
 void PlayerUI::ShowMessage(const wchar_t* text, float duration)
@@ -794,10 +810,13 @@ void PlayerUI::UpdateDamagePopups(float deltaTime)
 			continue;
 		}
 		popup.timer += deltaTime;
+		popup.bumpTimer += deltaTime;
 		if (popup.timer >= POPUP_LIFE) {
 			popup.isActive = false;
+			popup.source = nullptr;
 			continue;
 		}
+		popup.worldPosition += (popup.targetPosition - popup.worldPosition) * min(1.0f, POPUP_FOLLOW_RATE * deltaTime);
 
 		Vector3 toPopup = popup.worldPosition - cameraPosition;
 		if (toPopup.Dot(cameraForward) <= 0.0f) {
@@ -807,17 +826,16 @@ void PlayerUI::UpdateDamagePopups(float deltaTime)
 		Vector2 screen;
 		g_camera3D->CalcScreenPositionFromWorldPosition(screen, popup.worldPosition);
 
-		float life = popup.timer / POPUP_LIFE;
-		float pop = 1.0f + 0.5f * (1.0f - MathUtil::Clamp01(popup.timer / POPUP_POP_TIME));
-		float scale = popup.scale * pop;
-		float rise = POPUP_RISE * (1.0f - (1.0f - life) * (1.0f - life));
-		float alpha = 1.0f - MathUtil::Clamp01((popup.timer - POPUP_FADE_START) / (POPUP_LIFE - POPUP_FADE_START));
+		float fade = MathUtil::Clamp01((popup.timer - POPUP_FADE_START) / (POPUP_LIFE - POPUP_FADE_START));
+		float bump = 1.0f - MathUtil::Clamp01(popup.bumpTimer / POPUP_BUMP_TIME);
+		float scale = POPUP_SCALE * (1.0f + POPUP_BUMP * bump * bump);
+		float rise = POPUP_RISE * fade * fade;
+		float alpha = 1.0f - fade;
 		float width = popup.digits * DIGIT_WIDTH * scale;
 
-		Vector4 color = popup.scale > POPUP_SCALE ? POPUP_KILL_COLOR : POPUP_COLOR;
 		popup.font.SetScale(scale);
 		popup.font.SetPosition(MakePosition(screen.x - width * 0.5f, screen.y + rise + 20.0f * scale));
-		SetTextAlpha(popup.font, color, alpha);
+		SetTextAlpha(popup.font, POPUP_COLOR, alpha);
 		popup.isVisible = true;
 	}
 }

@@ -59,7 +59,8 @@ protected:
 	void UpdateAlive() override;
 	void OnDamage() override;
 	void OnDead() override;
-	bool CanTakeDamage(const Vector3& direction) const override;
+	bool HitTestGuard(const Vector3& start, const Vector3& end, float radius, float& hitRate) const override;
+	void OnGuardHit() override;
 	void Render(RenderContext& rc) override;
 
 private:
@@ -110,6 +111,7 @@ private:
 	void UpdateAmbushAttack(float deltaTime, bool isTracking);
 	void UpdateDiveShoot(float deltaTime);
 	float GetLostTime() const;
+	float GetReactionTime() const;
 	bool IsPlayerVulnerable() const;
 	void UpdateRocket(float deltaTime);
 	void StartRocketAim();
@@ -203,7 +205,9 @@ private:
 	ModelRender m_shield;
 	int m_shieldMountBoneId = -1;
 	int m_muzzleBoneId = -1;
-	mutable bool m_isShieldHit = false;
+	bool m_isShieldHit = false;
+	bool m_hasEngaged = false;
+	Vector3 m_shieldPosition = Vector3::Zero;
 	EnCoverPhase m_coverPhase = enCoverPhase_None;
 	Vector3 m_coverPosition = Vector3::Zero;
 	Vector3 m_peekPosition = Vector3::Zero;

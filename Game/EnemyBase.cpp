@@ -79,13 +79,31 @@ Vector3 EnemyBase::GetForward() const
 	return forward;
 }
 
-bool EnemyBase::HitTest(const Vector3& start, const Vector3& end, float radius, float& hitRate) const
+bool EnemyBase::HitTest(const Vector3& start, const Vector3& end, float radius, float& hitRate, bool* isGuarded) const
 {
+	if (isGuarded != nullptr) {
+		*isGuarded = false;
+	}
 	if (!m_isInitialized || IsDead()) {
 		return false;
 	}
 
-	return HitUtil::SegmentCapsule(start, end, radius, m_position, m_radius, m_height, hitRate);
+	float bodyRate = 1.0f;
+	bool isBodyHit = HitUtil::SegmentCapsule(start, end, radius, m_position, m_radius, m_height, bodyRate);
+	float guardRate = 1.0f;
+	bool isGuardHit = HitTestGuard(start, end, radius, guardRate);
+	if (isGuardHit && (!isBodyHit || guardRate <= bodyRate)) {
+		hitRate = guardRate;
+		if (isGuarded != nullptr) {
+			*isGuarded = true;
+		}
+		return true;
+	}
+	if (isBodyHit) {
+		hitRate = bodyRate;
+		return true;
+	}
+	return false;
 }
 
 bool EnemyBase::Damage(int amount, const Vector3& direction)

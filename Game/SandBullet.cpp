@@ -56,21 +56,30 @@ void SandBullet::Update()
 
 	EnemyBase* hitEnemy = nullptr;
 	float nearestRate = 1.0f;
+	bool isNearestGuarded = false;
 	QueryGOs<EnemyBase>(ObjectName::ENEMY, [&](EnemyBase* enemy) {
 		float rate = 0.0f;
-		if (enemy->HitTest(m_position, end, BULLET_RADIUS, rate) && rate <= nearestRate) {
+		bool isGuarded = false;
+		if (enemy->HitTest(m_position, end, BULLET_RADIUS, rate, &isGuarded) && rate <= nearestRate) {
 			nearestRate = rate;
 			hitEnemy = enemy;
+			isNearestGuarded = isGuarded;
 		}
 		return true;
 	});
 
 	if (hitEnemy != nullptr) {
 		Vector3 hitPoint = m_position + (end - m_position) * nearestRate;
+		if (isNearestGuarded) {
+			hitEnemy->GuardHit();
+			PlayImpact(hitPoint, false);
+			OnHit();
+			return;
+		}
 		if (hitEnemy->Damage(BULLET_DAMAGE, m_direction)) {
 			PlayerUI* playerUI = FindGO<PlayerUI>(ObjectName::PLAYER_UI);
 			if (playerUI != nullptr) {
-				playerUI->NotifyHit(hitPoint, BULLET_DAMAGE, hitEnemy->IsDead());
+				playerUI->NotifyHit(hitEnemy, hitPoint, BULLET_DAMAGE, hitEnemy->IsDead());
 			}
 		}
 		PlayImpact(hitPoint, true);

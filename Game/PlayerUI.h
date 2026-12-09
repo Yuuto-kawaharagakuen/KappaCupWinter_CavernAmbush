@@ -20,7 +20,7 @@ public:
 	{
 		m_player = player;
 	}
-	void NotifyHit(const Vector3& worldPosition, int damage, bool isKill);
+	void NotifyHit(const void* source, const Vector3& worldPosition, int damage, bool isKill);
 	void ShowMessage(const wchar_t* text, float duration);
 	void SetBoss(Boss* boss)
 	{
@@ -80,9 +80,12 @@ private:
 	struct DamagePopup
 	{
 		FontRender font;
+		const void* source = nullptr;
 		Vector3 worldPosition = Vector3::Zero;
+		Vector3 targetPosition = Vector3::Zero;
 		float timer = 0.0f;
-		float scale = 1.0f;
+		float bumpTimer = 0.0f;
+		int total = 0;
 		int digits = 1;
 		bool isActive = false;
 		bool isVisible = false;

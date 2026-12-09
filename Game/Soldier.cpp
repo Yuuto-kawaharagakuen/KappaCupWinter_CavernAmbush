@@ -6,6 +6,7 @@
 #include "EffectManager.h"
 #include "SoundList.h"
 #include "MathUtil.h"
+#include "HitUtil.h"
 #include "ObjectNames.h"
 
 namespace
@@ -172,6 +173,10 @@ namespace
 	const float RUSH_STOP_MIN = 260.0f;
 	const float RUSH_STOP_RANGE = 140.0f;
 	const float RUSH_PUSH_STOP = 140.0f;
+	const float RUSH_STOP_AIM_DELAY = 0.35f;
+	const float RUSH_AIM_DISTANCE = 900.0f;
+	const float RUSH_AIM_WALK_SPEED = 190.0f;
+	const float REENGAGE_REACTION_RATE = 0.35f;
 	const float RUSH_CHECK_INTERVAL = 0.5f;
 	const float RUSH_CHECK_DISTANCE = 250.0f;
 	const float MOVING_SHOT_SPREAD = 0.07f;
@@ -224,7 +229,8 @@ namespace
 	const float SHIELD_FORWARD = 42.0f;
 	const float SHIELD_SIDE = -14.0f;
 	const float SHIELD_HEIGHT = 28.0f;
-	const float SHIELD_BLOCK_ANGLE = 70.0f;
+	const Vector3 SHIELD_BOX_HALF = { 31.0f, 56.0f, 4.5f };
+	const float SHIELD_BOX_CENTER_Z = -3.2f;
 	const float SHIELD_DROP_FORWARD = 60.0f;
 	const float SHIELD_DROP_HEIGHT = 3.0f;
 
@@ -602,7 +608,7 @@ void Soldier::UpdatePatrol(float deltaTime)
 	if (CanSeePlayer()) {
 		TurnTo(m_player->GetPosition(), deltaTime);
 		m_reactionTimer += deltaTime;
-		if (m_reactionTimer >= m_reactionTime) {
+		if (m_reactionTimer >= GetReactionTime()) {
 			ChangeState(enState_Attack);
 		}
 		return;
@@ -640,7 +646,7 @@ void Soldier::UpdateAlert(float deltaTime)
 	if (CanSeePlayer()) {
 		TurnTo(m_player->GetPosition(), deltaTime);
 		m_reactionTimer += deltaTime;
-		if (m_reactionTimer >= m_reactionTime * 0.5f) {
+		if (m_reactionTimer >= GetReactionTime() * 0.5f) {
 			ChangeState(enState_Attack);
 		}
 		return;
@@ -730,6 +736,11 @@ void Soldier::UpdateAttack(float deltaTime)
 	UpdateAttackStrafe(deltaTime, isTracking);
 }
 
+float Soldier::GetReactionTime() const
+{
+	return m_hasEngaged ? m_reactionTime * REENGAGE_REACTION_RATE : m_reactionTime;
+}
+
 float Soldier::GetLostTime() const
 {
 	switch (m_personality) {
@@ -777,7 +788,12 @@ void Soldier::UpdateRushAttack(float deltaTime, bool isTracking)
 			UpdateAttackStrafe(deltaTime, isTracking);
 			return;
 		}
-		StepTo(m_lastKnownPosition, RUSH_SPEED * m_jitter);
+		if (distance > RUSH_AIM_DISTANCE) {
+			StepTo(m_lastKnownPosition, RUSH_SPEED * m_jitter);
+			StopBurst(RUSH_STOP_AIM_DELAY);
+			return;
+		}
+		StepTo(m_lastKnownPosition, RUSH_AIM_WALK_SPEED * m_jitter);
 	}
 	if (isTracking) {
 		float targetYaw = MathUtil::YawFromDirection(m_lastKnownPosition - m_position);
@@ -895,7 +911,8 @@ void Soldier::ChangeState(EnState state)
 	}
 	if (state == enState_Attack) {
 		SoundList::PlayAt(SoundId::EnemyAlert, ALERT_VOLUME, m_position, ALERT_SOUND_RANGE);
-		m_shotTimer = FIRST_SHOT_DELAY * m_jitter;
+		m_shotTimer = FIRST_SHOT_DELAY * m_jitter * (m_hasEngaged ? REENGAGE_REACTION_RATE : 1.0f);
+		m_hasEngaged = true;
 		m_isAttackMoving = false;
 		m_attackTimer = ATTACK_FIRST_HOLD_TIME * m_jitter;
 		AlertNeighbors();
@@ -1306,25 +1323,26 @@ void Soldier::Render(RenderContext& rc)
 	}
 }
 
-bool Soldier::CanTakeDamage(const Vector3& direction) const
+bool Soldier::HitTestGuard(const Vector3& start, const Vector3& end, float radius, float& hitRate) const
 {
 	if (m_type != enType_Shield) {
-		return true;
+		return false;
 	}
-	Vector3 incoming = direction * -1.0f;
-	incoming.y = 0.0f;
-	if (incoming.LengthSq() < 0.0001f) {
-		return true;
-	}
-	incoming.Normalize();
-	Vector3 forward = GetForward();
-	forward.y = 0.0f;
-	forward.Normalize();
-	if (incoming.Dot(forward) < cosf(Math::DegToRad(SHIELD_BLOCK_ANGLE))) {
-		return true;
-	}
+	float yawRad = Math::DegToRad(m_yaw);
+	Vector3 axisZ = { sinf(yawRad), 0.0f, cosf(yawRad) };
+	Vector3 axisX = { cosf(yawRad), 0.0f, -sinf(yawRad) };
+	Vector3 center = m_shieldPosition + axisZ * SHIELD_BOX_CENTER_Z;
+	center.y += SHIELD_BOX_HALF.y;
+	Vector3 half = SHIELD_BOX_HALF;
+	half.x += radius;
+	half.y += radius;
+	half.z += radius;
+	return HitUtil::SegmentBox(start, end, center, axisX, Vector3::AxisY, axisZ, half, hitRate);
+}
+
+void Soldier::OnGuardHit()
+{
 	m_isShieldHit = true;
-	return false;
 }
 
 void Soldier::InitShield()
@@ -1346,6 +1364,7 @@ void Soldier::UpdateShield()
 	if (m_shieldMountBoneId >= 0) {
 		position = GetBonePosition(m_shieldMountBoneId);
 	}
+	m_shieldPosition = position;
 	Quaternion rotation;
 	rotation.SetRotationDegY(m_yaw);
 	m_shield.SetPosition(position);

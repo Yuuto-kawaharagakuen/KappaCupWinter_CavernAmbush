@@ -31,8 +31,12 @@ public:
 	{
 		return m_maxHp;
 	}
-	bool HitTest(const Vector3& start, const Vector3& end, float radius, float& hitRate) const;
+	bool HitTest(const Vector3& start, const Vector3& end, float radius, float& hitRate, bool* isGuarded = nullptr) const;
 	bool Damage(int amount, const Vector3& direction);
+	void GuardHit()
+	{
+		OnGuardHit();
+	}
 
 protected:
 	void InitBase(const char* modelPath, int maxHp, float radius, float height, AnimationClip* animationClips = nullptr, int numAnimationClips = 0);
@@ -42,6 +46,11 @@ protected:
 	{
 		return true;
 	}
+	virtual bool HitTestGuard(const Vector3& start, const Vector3& end, float radius, float& hitRate) const
+	{
+		return false;
+	}
+	virtual void OnGuardHit() {}
 	virtual void OnDamage() {}
 	virtual void OnDead() {}
 	virtual bool UseGravity() const
