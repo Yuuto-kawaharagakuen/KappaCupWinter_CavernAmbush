@@ -7,6 +7,7 @@
 #include "SoundList.h"
 #include "MathUtil.h"
 #include "ObjectNames.h"
+#include "DisplayFont.h"
 
 namespace
 {
@@ -23,12 +24,11 @@ namespace
 	const float CAMERA_SETTLE_TIME = 3.5f;
 	const float PUSH_IN_RATE = 0.06f;
 	const float LOOK_DISTANCE = 100.0f;
-	const float LATIN_CHAR_WIDTH = 25.0f;
-	const float JAPANESE_CHAR_WIDTH = 50.0f;
 
-	const float TITLE_Y = 330.0f;
-	const float TITLE_SCALE = 2.8f;
+	const float TITLE_Y = 370.0f;
+	const float TITLE_SCALE = 2.8f * DisplayFont::SCALE;
 	const float TITLE_POP_SCALE = 1.6f;
+	const float TITLE_HALF_HEIGHT = 60.0f;
 	const float TITLE_TIME = 0.35f;
 	const Vector4 TITLE_COLOR = { 0.95f, 0.22f, 0.18f, 1.0f };
 	const Vector3 TITLE_LINE_POSITION = { 0.0f, 215.0f, 0.0f };
@@ -37,12 +37,12 @@ namespace
 	const float TITLE_LINE_TIME = 0.5f;
 
 	const float STAGE_Y = 180.0f;
-	const float STAGE_SCALE = 0.75f;
+	const float STAGE_SCALE = 0.75f * DisplayFont::SCALE;
 	const float STAGE_START = 0.35f;
 	const Vector4 STAGE_COLOR = { 0.85f, 0.75f, 0.6f, 1.0f };
 
 	const float MENU_Y = 40.0f;
-	const float MENU_SCALE = 1.15f;
+	const float MENU_SCALE = 1.15f * DisplayFont::SCALE;
 	const float MENU_START = 0.45f;
 	const float MENU_FADE_TIME = 0.3f;
 	const float MENU_BAR_OFFSET_Y = -30.0f;
@@ -53,8 +53,8 @@ namespace
 
 	const float TIP_LABEL_Y = -220.0f;
 	const float TIP_TEXT_Y = -275.0f;
-	const float TIP_LABEL_SCALE = 0.7f;
-	const float TIP_TEXT_SCALE = 0.7f;
+	const float TIP_LABEL_SCALE = 0.7f * DisplayFont::SCALE;
+	const float TIP_TEXT_SCALE = 0.75f * DisplayFont::SCALE;
 	const float TIP_START = 0.7f;
 	const Vector4 TIP_LABEL_COLOR = { 1.0f, 0.75f, 0.35f, 1.0f };
 	const Vector4 TIP_TEXT_COLOR = { 0.9f, 0.86f, 0.8f, 1.0f };
@@ -136,10 +136,6 @@ namespace
 		return 1.0f - inv * inv * inv;
 	}
 
-	float CenterX(const wchar_t* text, float scale, float charWidth)
-	{
-		return -static_cast<float>(wcslen(text)) * charWidth * scale * 0.5f;
-	}
 }
 
 GameOver::GameOver()
@@ -167,26 +163,27 @@ bool GameOver::Start()
 	m_menuBar.SetPosition({ 0.0f, MENU_Y + MENU_BAR_OFFSET_Y, 0.0f });
 	UpdateOverlay();
 
+	m_titleText.SetFontType(DisplayFont::TYPE);
 	m_titleText.SetText(L"GAME OVER");
 
 	wchar_t stageText[64];
 	swprintf_s(stageText, L"%s  %s", GameFlow::GetStageLabel(stage), GameFlow::GetStageName(stage));
-	m_stageText.SetFontType(enFontType::Bold);
+	m_stageText.SetFontType(DisplayFont::TYPE);
 	m_stageText.SetText(stageText);
 	m_stageText.SetScale(STAGE_SCALE);
-	m_stageText.SetPosition({ CenterX(stageText, STAGE_SCALE, JAPANESE_CHAR_WIDTH * 0.8f), STAGE_Y, 0.0f });
+	m_stageText.SetPosition({ DisplayFont::MeasureCenterX(stageText, STAGE_SCALE), STAGE_Y, 0.0f });
 
 	const wchar_t* tip = ChooseTip(stage, isBoss);
-	m_tipLabel.SetFontType(enFontType::Bold);
+	m_tipLabel.SetFontType(DisplayFont::TYPE);
 	m_tipLabel.SetText(TIP_LABEL);
 	m_tipLabel.SetScale(TIP_LABEL_SCALE);
-	m_tipLabel.SetPosition({ CenterX(TIP_LABEL, TIP_LABEL_SCALE, JAPANESE_CHAR_WIDTH * 0.8f), TIP_LABEL_Y, 0.0f });
-	m_tipText.SetFontType(enFontType::Bold);
+	m_tipLabel.SetPosition({ DisplayFont::MeasureCenterX(TIP_LABEL, TIP_LABEL_SCALE), TIP_LABEL_Y, 0.0f });
+	m_tipText.SetFontType(DisplayFont::TYPE);
 	m_tipText.SetText(tip);
 	m_tipText.SetScale(TIP_TEXT_SCALE);
-	m_tipText.SetPosition({ CenterX(tip, TIP_TEXT_SCALE, JAPANESE_CHAR_WIDTH), TIP_TEXT_Y, 0.0f });
+	m_tipText.SetPosition({ DisplayFont::MeasureCenterX(tip, TIP_TEXT_SCALE), TIP_TEXT_Y, 0.0f });
 
-	m_menuText.SetFontType(enFontType::Bold);
+	m_menuText.SetFontType(DisplayFont::TYPE);
 	m_menuText.SetText(MENU_LABEL);
 
 	for (auto& dust : m_dusts) {
@@ -262,10 +259,10 @@ void GameOver::UpdateIntro()
 	float time = m_timer - INTRO_DELAY;
 	float rate = MathUtil::Clamp01(time / TITLE_TIME);
 	float scale = TITLE_SCALE * (1.0f + (TITLE_POP_SCALE - 1.0f) * (1.0f - EaseOutCubic(rate)));
-	float halfWidth = 9.0f * LATIN_CHAR_WIDTH * scale * 0.5f;
-	float halfHeight = 20.0f * scale;
+	float halfWidth = DisplayFont::MeasureWidth(L"GAME OVER", scale) * 0.5f;
+	float halfHeight = TITLE_HALF_HEIGHT * scale;
 	m_titleText.SetScale(scale);
-	m_titleText.SetPosition({ -halfWidth, TITLE_Y + halfHeight - 20.0f * TITLE_SCALE, 0.0f });
+	m_titleText.SetPosition({ -halfWidth, TITLE_Y + halfHeight - TITLE_HALF_HEIGHT * TITLE_SCALE, 0.0f });
 	m_titleText.SetColor(Premul(TITLE_COLOR, rate));
 	m_titleText.SetShadowParam(true, 3.0f, { 0.0f, 0.0f, 0.0f, 0.7f * rate * rate });
 
@@ -290,7 +287,7 @@ void GameOver::UpdateMenu(float deltaTime)
 	m_selectPop *= expf(-SELECT_POP_DECAY * deltaTime);
 	float scale = MENU_SCALE + m_selectPop * 0.15f;
 	m_menuText.SetScale(scale);
-	m_menuText.SetPosition({ CenterX(MENU_LABEL, scale, JAPANESE_CHAR_WIDTH) - (1.0f - menuRate) * 40.0f, MENU_Y, 0.0f });
+	m_menuText.SetPosition({ DisplayFont::MeasureCenterX(MENU_LABEL, scale) - (1.0f - menuRate) * 40.0f, MENU_Y, 0.0f });
 	m_menuText.SetColor(Premul(SELECTED_COLOR, menuRate));
 	m_menuText.SetShadowParam(true, 2.0f, { 0.0f, 0.0f, 0.0f, 0.6f * menuRate });
 	m_menuBar.SetScale({ 0.8f + 0.2f * menuRate + m_selectPop * 0.05f, 1.0f, 1.0f });

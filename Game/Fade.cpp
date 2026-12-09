@@ -2,6 +2,7 @@
 #include "Fade.h"
 #include "MathUtil.h"
 #include "ObjectNames.h"
+#include "DisplayFont.h"
 
 namespace
 {
@@ -9,7 +10,7 @@ namespace
 	const float SCREEN_HEIGHT = 1080.0f;
 	const int FADE_PRIORITY = 10;
 	const Vector3 CAPTION_POSITION = { 680.0f, -455.0f, 0.0f };
-	const float CAPTION_SCALE = 0.8f;
+	const float CAPTION_SCALE = 0.85f * DisplayFont::SCALE;
 	const Vector4 CAPTION_COLOR = { 0.95f, 0.82f, 0.55f, 1.0f };
 	const float CAPTION_PULSE_SPEED = 3.0f;
 }
@@ -34,7 +35,7 @@ Fade::~Fade()
 bool Fade::Start()
 {
 	m_sprite.Init("Assets/sprite/UI_White.DDS", SCREEN_WIDTH, SCREEN_HEIGHT);
-	m_caption.SetFontType(enFontType::Bold);
+	m_caption.SetFontType(DisplayFont::TYPE);
 	m_caption.SetPosition(CAPTION_POSITION);
 	m_caption.SetScale(CAPTION_SCALE);
 	m_caption.SetShadowParam(true, 2.0f, { 0.0f, 0.0f, 0.0f, 0.8f });

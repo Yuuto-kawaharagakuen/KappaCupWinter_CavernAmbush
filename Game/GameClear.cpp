@@ -7,6 +7,7 @@
 #include "SoundList.h"
 #include "MathUtil.h"
 #include "ObjectNames.h"
+#include "DisplayFont.h"
 
 namespace
 {
@@ -35,11 +36,11 @@ namespace
 	const float TITLE_TIME = 0.35f;
 	const float TITLE_SLIDE = 24.0f;
 	const Vector2 TITLE_POSITION = { LEFT_X, 372.0f };
-	const float TITLE_SCALE = 1.8f;
+	const float TITLE_SCALE = 1.8f * DisplayFont::SCALE;
 	const Vector4 TITLE_COLOR = { 0.96f, 0.90f, 0.78f, 1.0f };
 	const float SUBTITLE_DELAY = 0.1f;
 	const Vector2 SUBTITLE_POSITION = { LEFT_X, 262.0f };
-	const float SUBTITLE_SCALE = 0.75f;
+	const float SUBTITLE_SCALE = 0.8f * DisplayFont::SCALE;
 	const Vector4 SUBTITLE_COLOR = { 0.85f, 0.75f, 0.60f, 0.85f };
 	const Vector2 RULE_POSITION = { LEFT_X, 205.0f };
 	const Vector2 RULE_SIZE = { 560.0f, 3.0f };
@@ -47,14 +48,14 @@ namespace
 
 	const float TIME_LABEL_START = 1.7f;
 	const Vector2 TIME_LABEL_POSITION = { LEFT_X, 170.0f };
-	const float LABEL_SCALE = 0.6f;
+	const float LABEL_SCALE = 0.6f * DisplayFont::SCALE;
 	const Vector4 LABEL_COLOR = { 0.85f, 0.75f, 0.60f, 0.8f };
 	const float COUNT_START = 1.85f;
 	const float COUNT_TIME = 1.0f;
 	const float LOCK_TIME = COUNT_START + COUNT_TIME;
 	const float LOCK_POP_TIME = 0.12f;
 	const Vector2 TIME_POSITION = { LEFT_X, 140.0f };
-	const float TIME_SCALE = 2.2f;
+	const float TIME_SCALE = 2.2f * DisplayFont::SCALE;
 	const float DIGIT_WIDTH = 57.0f;
 	const float SEPARATOR_WIDTH = 30.0f;
 	const Vector4 TIME_COLOR = { 1.0f, 0.97f, 0.90f, 1.0f };
@@ -83,7 +84,7 @@ namespace
 	const float COMMENT_START = 4.5f;
 	const float COMMENT_CHAR_TIME = 0.035f;
 	const Vector2 COMMENT_POSITION = { -460.0f, -165.0f };
-	const float COMMENT_SCALE = 0.9f;
+	const float COMMENT_SCALE = 1.0f * DisplayFont::SCALE;
 
 	const float PROMPT_START = 5.4f;
 	const float INPUT_START = 5.7f;
@@ -91,7 +92,7 @@ namespace
 	const Vector3 BUTTON_POSITION = { 700.0f, -492.0f, 0.0f };
 	const float BUTTON_SIZE = 56.0f;
 	const Vector2 PROMPT_POSITION = { 740.0f, -476.0f };
-	const float PROMPT_SCALE = 0.65f;
+	const float PROMPT_SCALE = 0.7f * DisplayFont::SCALE;
 	const Vector4 PROMPT_COLOR = { 0.9f, 0.85f, 0.75f, 1.0f };
 
 	const float EXIT_UI_FADE_TIME = 0.25f;
@@ -227,23 +228,26 @@ bool GameClear::Start()
 	m_buttonA.Init("Assets/sprite/UI_ButtonA.DDS", BUTTON_SIZE, BUTTON_SIZE);
 	m_buttonA.SetPosition(BUTTON_POSITION);
 
-	m_titleText.SetFontType(enFontType::Bold);
+	m_titleText.SetFontType(DisplayFont::TYPE);
 	m_titleText.SetText(L"GAME CLEAR");
 	m_titleText.SetScale(TITLE_SCALE);
+	m_subtitleText.SetFontType(DisplayFont::TYPE);
 	m_subtitleText.SetText(L"賊の頭目を討伐した");
 	m_subtitleText.SetScale(SUBTITLE_SCALE);
+	m_timeLabel.SetFontType(DisplayFont::TYPE);
 	m_timeLabel.SetText(L"CLEAR TIME");
 	m_timeLabel.SetScale(LABEL_SCALE);
+	m_rankLabel.SetFontType(DisplayFont::TYPE);
 	m_rankLabel.SetText(L"RANK");
 	m_rankLabel.SetScale(LABEL_SCALE);
 	for (auto& digit : m_timeDigits) {
-		digit.SetFontType(enFontType::Bold);
+		digit.SetFontType(DisplayFont::TYPE);
 		digit.SetScale(TIME_SCALE);
 	}
 	SetTimeText(0.0f);
-	m_commentText.SetFontType(enFontType::Bold);
+	m_commentText.SetFontType(DisplayFont::TYPE);
 	m_commentText.SetScale(COMMENT_SCALE);
-	m_promptText.SetFontType(enFontType::Bold);
+	m_promptText.SetFontType(DisplayFont::TYPE);
 	m_promptText.SetText(L"タイトルへ");
 	m_promptText.SetScale(PROMPT_SCALE);
 	m_promptText.SetPosition({ PROMPT_POSITION.x, PROMPT_POSITION.y, 0.0f });

@@ -226,6 +226,7 @@
     <ClCompile Include="Stage.cpp" />
     <ClCompile Include="SandBullet.cpp" />
     <ClCompile Include="SandSplash.cpp" />
+    <ClCompile Include="DisplayFont.cpp" />
     <ClCompile Include="EffectManager.cpp" />
     <ClCompile Include="Fade.cpp" />
     <ClCompile Include="GameOver.cpp" />
@@ -258,6 +259,7 @@
     <ClInclude Include="Stage.h" />
     <ClInclude Include="SandBullet.h" />
     <ClInclude Include="SandSplash.h" />
+    <ClInclude Include="DisplayFont.h" />
     <ClInclude Include="EffectManager.h" />
     <ClInclude Include="Fade.h" />
     <ClInclude Include="GameOver.h" />

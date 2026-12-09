@@ -53,3 +53,10 @@
 
 ## Textures
 - ambientCG（Ground079S / Rock060 / Rock061 / Metal046B / Leather026 / Fabric085 / Fabric061 / Fabric036 / Carpet016）: https://ambientcg.com/ （CC0）
+
+## Fonts
+- 演出の文字（タイトル・クリア・ゲームオーバー・エリア名など）。どれも Google Fonts（https://fonts.google.com/ ）、SIL Open Font License 1.1（https://openfontlicense.org/ ）
+  - Klee One（The Klee Project Authors / Fontworks）: 日本語
+  - IM Fell English SC（Igino Marini）: 英字
+  - Stardos Stencil（Vernon Adams。予約フォント名 "Stardos"）: 数字
+- ゲーム用に変更: ゲームで使う文字だけを取り出し、3つを1つのスプライトフォントにまとめた（tools/MakeSpriteFont.ps1）。ライセンス文は Game/Assets/font/OFL_*.txt

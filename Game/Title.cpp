@@ -8,6 +8,7 @@
 #include "MathUtil.h"
 #include "ObjectNames.h"
 #include "CaptureScene.h"
+#include "DisplayFont.h"
 
 namespace
 {
@@ -19,7 +20,7 @@ namespace
 	const Vector2 GLOW_SIZE = { 1700.0f, 700.0f };
 
 	const Vector3 TITLE_POSITION = { -520.0f, 200.0f, 0.0f };
-	const float TITLE_SCALE = 3.2f;
+	const float TITLE_SCALE = 3.2f * DisplayFont::SCALE;
 	const Vector4 TITLE_COLOR = { 0.95f, 0.78f, 0.45f, 1.0f };
 	const float TITLE_DELAY = 0.8f;
 	const float TITLE_FADE_TIME = 1.4f;
@@ -28,7 +29,7 @@ namespace
 
 	const float START_X = -170.0f;
 	const float START_Y = -120.0f;
-	const float START_SCALE = 1.15f;
+	const float START_SCALE = 1.15f * DisplayFont::SCALE;
 	const float START_DELAY = 2.0f;
 	const float START_FADE_TIME = 0.5f;
 	const Vector4 START_COLOR = { 1.0f, 0.85f, 0.4f, 1.0f };
@@ -118,11 +119,12 @@ bool Title::Start()
 		InitDust(dust, true);
 	}
 
+	m_titleText.SetFontType(DisplayFont::TYPE);
 	m_titleText.SetText(L"CAVERN AMBUSH");
-	m_titleText.SetPosition(TITLE_POSITION);
+	m_titleText.SetPosition({ DisplayFont::MeasureCenterX(L"CAVERN AMBUSH", TITLE_SCALE), TITLE_POSITION.y, 0.0f });
 	m_titleText.SetScale(TITLE_SCALE);
 
-	m_startText.SetFontType(enFontType::Bold);
+	m_startText.SetFontType(DisplayFont::TYPE);
 	m_startText.SetText(L"はじめる");
 	m_startText.SetPosition({ START_X, START_Y, 0.0f });
 	m_startText.SetShadowParam(true, 2.0f, { 0.0f, 0.0f, 0.0f, 0.6f });
@@ -255,9 +257,9 @@ void Title::UpdateStart()
 {
 	float startRate = MathUtil::Clamp01((m_timer - START_DELAY) / START_FADE_TIME);
 	float pulse = 0.5f + 0.5f * sinf(m_timer * START_PULSE_SPEED);
-	float scale = START_SCALE + pulse * 0.04f;
+	float scale = START_SCALE + pulse * 0.04f * DisplayFont::SCALE;
 	if (m_isStarting) {
-		scale += 0.25f * expf(-m_startTimer * 8.0f);
+		scale += 0.25f * DisplayFont::SCALE * expf(-m_startTimer * 8.0f);
 	}
 	m_startText.SetScale(scale);
 	m_startText.SetColor(WithAlpha(START_COLOR, startRate));
