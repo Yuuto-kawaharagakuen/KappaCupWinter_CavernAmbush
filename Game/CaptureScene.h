@@ -71,8 +71,11 @@ private:
 	float m_elapsed = 0.0f;
 	float m_killTime = 0.0f;
 	float m_rocketTime = 0.0f;
+	float m_bossBreakTime = 0.0f;
 	float m_objectiveKillTime = 0.0f;
 	float m_objectiveKeyTime = 0.0f;
+	float m_damageHitTime = 0.0f;
+	int m_damageHits = 0;
 	std::vector<float> m_stageMoveTimes;
 	int m_stageMoveIndex = 0;
 	std::vector<std::pair<Vector3, Vector3>> m_views;

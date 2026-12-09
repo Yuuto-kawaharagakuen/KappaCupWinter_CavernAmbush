@@ -15,6 +15,7 @@
 #include "EffectManager.h"
 #include "SoundList.h"
 #include "ObjectNames.h"
+#include "MathUtil.h"
 
 namespace
 {
@@ -30,13 +31,30 @@ namespace
 	const float SPAWN_HEIGHT_OFFSET = 5.0f;
 	const float EXIT_RADIUS = 120.0f;
 	const float EXIT_ARM_DISTANCE = 300.0f;
-	const float BGM_VOLUME = 0.35f;
+	const float BGM_VOLUME = 0.2f;
 	const float BGM_FADE_IN_TIME = 1.5f;
 	const float BGM_FADE_OUT_TIME = 1.0f;
 	const float BOSS_START_YAW = -90.0f;
 	const float BOSS_DOOR_RADIUS = 220.0f;
 	const float DOOR_MESSAGE_TIME = 3.0f;
 	const int KEY_STAGE = 1;
+	const float CUTSCENE_LOOK_TIME = 0.6f;
+	const float CUTSCENE_PUSH_RATE = 0.12f;
+	const float CUTSCENE_SIDE_START = 1.5f;
+	const float CUTSCENE_SIDE_TIME = 1.1f;
+	const float CUTSCENE_RETURN_TIME = 0.9f;
+	const float CUTSCENE_FOCUS_HEIGHT = 150.0f;
+	const float CUTSCENE_SIDE_RATE = 0.6f;
+	const float CUTSCENE_SIDE_DISTANCE = 480.0f;
+	const float CUTSCENE_SIDE_OFFSET = 260.0f;
+	const float CUTSCENE_SIDE_HEIGHT = 190.0f;
+	const float CUTSCENE_FLOOR_RAY = 3000.0f;
+	const float CUTSCENE_WALL_MARGIN = 60.0f;
+	const float CUTSCENE_BLAST_SHAKE = 0.6f;
+	const float CUTSCENE_LAND_SHAKE = 1.0f;
+	const float CUTSCENE_SHAKE_DECAY = 3.0f;
+	const float CUTSCENE_SHAKE_POWER = 14.0f;
+	const float CUTSCENE_MESSAGE_TIME = 3.0f;
 
 	struct SoldierData
 	{
@@ -210,10 +228,13 @@ void Game::Update()
 		return;
 	}
 
-	if (!m_player->IsWorldPaused()) {
+	if (!m_player->IsWorldPaused() && !m_isBossCutscene) {
 		m_clearTime += g_gameTime->GetFrameDeltaTime();
 	}
 	UpdateSoldiers();
+	if (UpdateBossCutscene()) {
+		return;
+	}
 	if (m_boss != nullptr && m_boss->IsDead()) {
 		if (!m_isClearShown) {
 			m_isClearShown = true;
@@ -292,6 +313,149 @@ void Game::UpdateObjectives()
 		}
 	}
 	m_playerUI->SetObjective(2, next, false);
+}
+
+bool Game::UpdateBossCutscene()
+{
+	if (m_boss == nullptr) {
+		return false;
+	}
+	if (!m_isBossCutscene) {
+		if (!m_boss->IsBreakdown() || m_player->IsSwitching()) {
+			return false;
+		}
+		StartBossCutscene();
+	}
+
+	float deltaTime = g_gameTime->GetFrameDeltaTime();
+	m_cutsceneTimer += deltaTime;
+	if (m_boss->ConsumeJetBlastFlag()) {
+		m_cutsceneShake = max(m_cutsceneShake, CUTSCENE_BLAST_SHAKE);
+	}
+	if (m_boss->ConsumeLandFlag()) {
+		m_cutsceneShake = max(m_cutsceneShake, CUTSCENE_LAND_SHAKE);
+	}
+	m_cutsceneShake = max(0.0f, m_cutsceneShake - CUTSCENE_SHAKE_DECAY * deltaTime);
+
+	Vector3 focus = m_boss->GetPosition();
+	focus.y += CUTSCENE_FOCUS_HEIGHT;
+	Vector3 eye = m_cutsceneStartEye;
+	Vector3 target = focus;
+	if (!m_isCutsceneReturning) {
+		float lookRate = MathUtil::SmoothStep(MathUtil::Clamp01(m_cutsceneTimer / CUTSCENE_LOOK_TIME));
+		target.Lerp(lookRate, m_cutsceneStartTarget, focus);
+		Vector3 pushed;
+		pushed.Lerp(CUTSCENE_PUSH_RATE * MathUtil::Clamp01(m_cutsceneTimer / CUTSCENE_SIDE_START), m_cutsceneStartEye, focus);
+		float sideRate = MathUtil::SmoothStep(MathUtil::Clamp01((m_cutsceneTimer - CUTSCENE_SIDE_START) / CUTSCENE_SIDE_TIME));
+		eye.Lerp(sideRate, pushed, m_cutsceneSideEye);
+		if (!m_boss->IsBreakdown()) {
+			m_isCutsceneReturning = true;
+			m_cutsceneReturnTimer = 0.0f;
+			m_cutsceneEye = eye;
+			m_cutsceneTarget = target;
+		}
+	}
+	else {
+		m_cutsceneReturnTimer += deltaTime;
+		float rate = MathUtil::SmoothStep(MathUtil::Clamp01(m_cutsceneReturnTimer / CUTSCENE_RETURN_TIME));
+		eye.Lerp(rate, m_cutsceneEye, m_cutsceneStartEye);
+		target.Lerp(rate, m_cutsceneTarget, m_cutsceneStartTarget);
+		if (rate >= 1.0f) {
+			m_isBossCutscene = false;
+			m_isCutsceneReturning = false;
+			m_player->SetCutscene(false);
+			m_playerUI->SetHidden(false);
+			m_playerUI->ShowMessage(L"ボスのジェットパックが壊れた", CUTSCENE_MESSAGE_TIME);
+			g_camera3D->SetPosition(m_cutsceneStartEye);
+			g_camera3D->SetTarget(m_cutsceneStartTarget);
+			return false;
+		}
+	}
+
+	if (m_cutsceneShake > 0.0f) {
+		float power = m_cutsceneShake * m_cutsceneShake * CUTSCENE_SHAKE_POWER;
+		Vector3 shake = {
+			(static_cast<float>(rand()) / RAND_MAX * 2.0f - 1.0f) * power,
+			(static_cast<float>(rand()) / RAND_MAX * 2.0f - 1.0f) * power,
+			(static_cast<float>(rand()) / RAND_MAX * 2.0f - 1.0f) * power,
+		};
+		eye += shake;
+		target += shake * 0.5f;
+	}
+	g_camera3D->SetPosition(eye);
+	g_camera3D->SetTarget(target);
+	return true;
+}
+
+void Game::StartBossCutscene()
+{
+	m_isBossCutscene = true;
+	m_isCutsceneReturning = false;
+	m_cutsceneTimer = 0.0f;
+	m_cutsceneShake = 0.0f;
+	m_cutsceneStartEye = g_camera3D->GetPosition();
+	m_cutsceneStartTarget = g_camera3D->GetTarget();
+	m_cutsceneSideEye = ChooseCutsceneSideEye();
+	m_player->SetCutscene(true);
+	m_playerUI->SetHidden(true);
+	QueryGOs<EnemyBullet>(ObjectName::ENEMY_BULLET, [](EnemyBullet* bullet) {
+		DeleteGO(bullet);
+		return true;
+	});
+	QueryGOs<Grenade>(ObjectName::GRENADE, [](Grenade* grenade) {
+		DeleteGO(grenade);
+		return true;
+	});
+}
+
+Vector3 Game::ChooseCutsceneSideEye() const
+{
+	Vector3 bossPos = m_boss->GetPosition();
+	Vector3 floorHit = bossPos;
+	Vector3 rayEnd = bossPos;
+	rayEnd.y -= CUTSCENE_FLOOR_RAY;
+	if (PhysicsWorld::GetInstance()->RayTest(bossPos, rayEnd, floorHit)) {
+		bossPos.y = floorHit.y;
+	}
+	Vector3 toBoss = bossPos - m_cutsceneStartEye;
+	toBoss.y = 0.0f;
+	if (toBoss.LengthSq() < 1.0f) {
+		return m_cutsceneStartEye;
+	}
+	float bossDistance = toBoss.Length();
+	toBoss.Normalize();
+	Vector3 side = { toBoss.z, 0.0f, -toBoss.x };
+	Vector3 base = bossPos - toBoss * min(bossDistance * CUTSCENE_SIDE_RATE, CUTSCENE_SIDE_DISTANCE);
+	base.y = bossPos.y + CUTSCENE_SIDE_HEIGHT;
+	Vector3 best = m_cutsceneStartEye;
+	float bestDistance = -1.0f;
+	for (float sign : { 1.0f, -1.0f }) {
+		Vector3 candidate = base + side * (CUTSCENE_SIDE_OFFSET * sign);
+		Vector3 hitPos;
+		float distance = (candidate - base).Length();
+		if (PhysicsWorld::GetInstance()->RayTest(base, candidate, hitPos)) {
+			Vector3 toHit = hitPos - base;
+			distance = max(0.0f, toHit.Length() - CUTSCENE_WALL_MARGIN);
+			candidate = base + side * (distance * sign);
+		}
+		if (distance > bestDistance) {
+			bestDistance = distance;
+			best = candidate;
+		}
+	}
+	Vector3 focus = bossPos;
+	focus.y += CUTSCENE_FOCUS_HEIGHT;
+	Vector3 hitPos;
+	if (!PhysicsWorld::GetInstance()->RayTest(best, focus, hitPos)) {
+		return best;
+	}
+	if (!PhysicsWorld::GetInstance()->RayTest(base, focus, hitPos)) {
+		return base;
+	}
+	Vector3 fallback;
+	fallback.Lerp(CUTSCENE_SIDE_RATE * 0.5f, m_cutsceneStartEye, bossPos);
+	fallback.y = m_cutsceneStartEye.y;
+	return fallback;
 }
 
 void Game::UpdateBgm()

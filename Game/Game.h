@@ -53,6 +53,9 @@ private:
 	void SpawnSoldiers(float fallbackY);
 	void SpawnKey(const Vector3& position);
 	void UpdateBgm();
+	bool UpdateBossCutscene();
+	void StartBossCutscene();
+	Vector3 ChooseCutsceneSideEye() const;
 
 	Player* m_player = nullptr;
 	SoundSource* m_bgm = nullptr;
@@ -72,4 +75,14 @@ private:
 	float m_doorMessageTimer = 0.0f;
 	bool m_isClearShown = false;
 	float m_transitionFadeInTime = 0.8f;
+	bool m_isBossCutscene = false;
+	bool m_isCutsceneReturning = false;
+	float m_cutsceneTimer = 0.0f;
+	float m_cutsceneReturnTimer = 0.0f;
+	float m_cutsceneShake = 0.0f;
+	Vector3 m_cutsceneStartEye = Vector3::Zero;
+	Vector3 m_cutsceneStartTarget = Vector3::Zero;
+	Vector3 m_cutsceneSideEye = Vector3::Zero;
+	Vector3 m_cutsceneEye = Vector3::Zero;
+	Vector3 m_cutsceneTarget = Vector3::Zero;
 };

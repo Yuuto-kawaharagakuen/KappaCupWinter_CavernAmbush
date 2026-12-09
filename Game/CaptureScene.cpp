@@ -10,6 +10,7 @@
 #include "EnemyBase.h"
 #include "Player.h"
 #include "Rocket.h"
+#include "PlayerUI.h"
 #include "EffectManager.h"
 #include <fstream>
 
@@ -29,7 +30,8 @@ namespace
 	const float FILL_LIGHT_RANGE = 700.0f;
 	const float CLEAR_KILL_TIME = 6.0f;
 	const float CLEAR_SHOT_OFFSETS[] = { 0.05f, 0.3f, 0.6f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f, 5.0f, 7.0f };
-	const float ROCKET_FIRE_TIME = 2.0f;
+	const float BOSS_BREAK_TIME = 5.0f;
+	const float BOSS_BREAK_SHOT_OFFSETS[] = { 0.2f, 0.6f, 1.0f, 1.4f, 1.6f, 1.9f, 2.2f, 2.5f, 2.9f, 3.4f, 4.0f, 4.6f, 5.2f, 6.0f, 8.0f, 10.0f, 12.0f, 14.0f, 16.0f, 18.0f, 20.0f, 22.0f, 24.0f, 26.0f, 28.0f, 30.0f };	const float ROCKET_FIRE_TIME = 2.0f;
 	const float ROCKET_SHOT_TIMES[] = { 2.15f, 2.3f };
 	const Vector3 STAGE1_GATE_POSITION = { 3580.0f, 0.0f, 0.0f };
 	const Vector3 BOSS_GATE_VIEWS[] = {
@@ -134,11 +136,33 @@ bool CaptureScene::Start()
 		NewGO<Game>(0, ObjectName::GAME);
 		return true;
 	}
+	if (m_subject == L"bossbreak") {
+		m_isTimed = true;
+		m_bossBreakTime = BOSS_BREAK_TIME;
+		m_timedShots = { 2.0f, 4.0f };
+		for (float offset : BOSS_BREAK_SHOT_OFFSETS) {
+			m_timedShots.push_back(BOSS_BREAK_TIME + offset);
+		}
+		GameFlow* flow = GameFlow::Get();
+		flow->StartNewGame();
+		flow->ClearCurrentStage(0.0f);
+		flow->ClearCurrentStage(0.0f);
+		NewGO<Game>(0, ObjectName::GAME);
+		return true;
+	}
 	if (m_subject == L"objective") {
 		m_isTimed = true;
 		m_objectiveKillTime = 4.0f;
 		m_objectiveKeyTime = 5.5f;
 		m_timedShots = { 3.0f, 4.1f, 4.5f, 5.0f, 5.7f, 6.5f };
+		GameFlow::Get()->StartNewGame();
+		NewGO<Game>(0, ObjectName::GAME);
+		return true;
+	}
+	if (m_subject == L"damage") {
+		m_isTimed = true;
+		m_damageHitTime = 3.0f;
+		m_timedShots = { 3.2f, 3.65f, 4.15f, 4.6f, 5.1f, 5.6f };
 		GameFlow::Get()->StartNewGame();
 		NewGO<Game>(0, ObjectName::GAME);
 		return true;
@@ -334,12 +358,36 @@ void CaptureScene::Update()
 				return true;
 			});
 		}
+		if (m_bossBreakTime > 0.0f && m_elapsed >= m_bossBreakTime) {
+			m_bossBreakTime = 0.0f;
+			QueryGOs<EnemyBase>(ObjectName::ENEMY, [](EnemyBase* enemy) {
+				if (dynamic_cast<Boss*>(enemy) != nullptr) {
+					enemy->Damage(enemy->GetMaxHp() / 2, Vector3::AxisZ);
+				}
+				return true;
+			});
+		}
 		if (m_objectiveKillTime > 0.0f && m_elapsed >= m_objectiveKillTime) {
 			m_objectiveKillTime = 0.0f;
 			QueryGOs<EnemyBase>(ObjectName::ENEMY, [](EnemyBase* enemy) {
 				enemy->Damage(100000, Vector3::AxisZ);
 				return true;
 			});
+		}
+		if (m_damageHitTime > 0.0f && m_elapsed >= m_damageHitTime) {
+			PlayerUI* playerUI = FindGO<PlayerUI>(ObjectName::PLAYER_UI);
+			if (playerUI != nullptr) {
+				Vector3 forward = g_camera3D->GetForward();
+				Vector3 right = { forward.z, 0.0f, -forward.x };
+				right.Normalize();
+				Vector3 center = g_camera3D->GetPosition() + g_camera3D->GetForward() * 600.0f;
+				playerUI->NotifyHit(&m_damageHitTime, center - right * 150.0f, 10, false);
+				if (m_damageHits % 2 == 0) {
+					playerUI->NotifyHit(&m_damageHits, center + right * 150.0f, 12, false);
+				}
+			}
+			m_damageHits++;
+			m_damageHitTime = m_damageHits < 8 ? m_damageHitTime + 0.15f : 0.0f;
 		}
 		if (m_objectiveKeyTime > 0.0f && m_elapsed >= m_objectiveKeyTime) {
 			m_objectiveKeyTime = 0.0f;

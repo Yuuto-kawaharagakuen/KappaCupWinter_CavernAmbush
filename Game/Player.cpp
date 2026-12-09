@@ -139,7 +139,7 @@ bool Player::Start()
 
 void Player::Update()
 {
-	if (m_isFrozen) {
+	if (m_isFrozen || m_isCutscene) {
 		return;
 	}
 	if (m_hitStopTimer > 0.0f) {
@@ -192,7 +192,7 @@ int Player::GetMaxHp() const
 
 void Player::Damage(int amount)
 {
-	if (IsDead() || IsDiving() || IsSwitching() || m_invincibleTimer > 0.0f) {
+	if (IsDead() || IsDiving() || IsSwitching() || m_isCutscene || m_invincibleTimer > 0.0f) {
 		return;
 	}
 	m_hp -= amount;
@@ -735,7 +735,7 @@ void Player::Render(RenderContext& rc)
 	if (m_isMoundVisible) {
 		m_moundModel.Draw(rc);
 	}
-	if (m_isGunVisible && !m_isFrozen) {
+	if (m_isGunVisible && !m_isFrozen && !m_isCutscene) {
 		m_gunModel.Draw(rc);
 	}
 	m_sandSplash.Draw(rc);

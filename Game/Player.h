@@ -68,11 +68,23 @@ public:
 	}
 	void StartHitStop(float time)
 	{
+		if (m_isCutscene) {
+			return;
+		}
 		m_hitStopTimer = max(m_hitStopTimer, time);
 	}
 	void Freeze()
 	{
 		m_isFrozen = true;
+	}
+	void SetCutscene(bool isCutscene)
+	{
+		m_isCutscene = isCutscene;
+		m_hitStopTimer = 0.0f;
+	}
+	bool IsCutscene() const
+	{
+		return m_isCutscene;
 	}
 	bool IsUnderView() const
 	{
@@ -217,6 +229,7 @@ private:
 	float m_lean = 0.0f;
 	float m_divePitch = 0.0f;
 	bool m_isFrozen = false;
+	bool m_isCutscene = false;
 	Vector3 m_leanOffset = Vector3::Zero;
 
 };

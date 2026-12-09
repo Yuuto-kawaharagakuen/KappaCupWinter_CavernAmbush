@@ -13,7 +13,7 @@
 	local fxFile = "C:\\my\\02_Git\\01_k2Engine\\GameTemplate\\tools\\3dsMaxShader\\k2EngineShader.fx"
 	global g_bossReport = createFile (projDir + "MaxData\\boss_report.txt")
 
-	local clipDefs = #(#("Rifle Aiming Idle", 0), #("Firing Rifle", 100), #("Toss Grenade", 200), #("Falling Back Death", 300), #("Hit Reaction", 500))
+	local clipDefs = #(#("Rifle Aiming Idle", 0, true), #("Firing Rifle", 100, true), #("Toss Grenade", 200, true), #("Falling Back Death", 300, true), #("Hit Reaction", 500, true), #("Rifle Walk", 600, false), #("Strafe Left", 700, false), #("Strafe Right", 800, false), #("Backwards Rifle Walk", 900, false))
 
 	fn collectBones n arr =
 	(
@@ -59,6 +59,7 @@
 		local hips = getNodeByName "mixamorig:Hips"
 		local bl = #()
 		collectBones hips bl
+		bl = for b in bl where matchPattern b.name pattern:"mixamorig:*" collect b
 		local last = lastKeyTime bl
 		local frames = #()
 		for f = 0 to last do
@@ -68,8 +69,8 @@
 				append frames (for b in bl collect (if b == hips then b.transform else b.transform * (inverse b.parent.transform)))
 			)
 		)
-		append clipData #(c[2], last, (for b in bl collect b.name), frames)
-		format "clip % offset:% frames:0..% bones:%\n" c[1] c[2] last bl.count to:g_bossReport
+		append clipData #(c[2], last, (for b in bl collect b.name), frames, c[3])
+		format "clip % offset:% frames:0..% bones:% hipsZ:%\n" c[1] c[2] last bl.count frames[1][1].row4.z to:g_bossReport
 	)
 
 	resetMaxFile #noPrompt
@@ -77,6 +78,10 @@
 	frameRate = 30
 	importFbx (dl + "Rifle Aiming Idle.fbx")
 	sliderTime = 0
+	local restBones = #()
+	collectBones (getNodeByName "mixamorig:Hips") restBones
+	local restNames = for b in restBones collect b.name
+	local restLocal = for b in restBones collect (if b.parent == undefined then b.transform else b.transform * (inverse b.parent.transform))
 	local srcNames = #("CC_Base_Body", "CC_Base_Eye", "Glass_LP1", "Shirt_02_LP2", "Pants_LP2")
 	local srcNodes = for n in srcNames collect getNodeByName n
 	delete (for n in #("CC_Base_Tongue", "CC_Base_Teeth") where getNodeByName n != undefined collect getNodeByName n)
@@ -385,10 +390,13 @@
 	for b in bonesList do deleteKeys b #allKeys
 	animate on
 	(
+		local bossHipsHeight = clipData[1][4][1][1].row4.z
 		for c in clipData do
 		(
 			local names = c[3]
 			local nodes = for n in names collect getNodeByName n
+			local restIdx = for n in names collect (findItem restNames n)
+			local hipsRate = if c[5] then 1.0 else bossHipsHeight / c[4][1][1].row4.z
 			for f = 0 to c[2] do
 			(
 				local tms = c[4][f + 1]
@@ -396,8 +404,17 @@
 				(
 					for i = 1 to nodes.count where nodes[i] != undefined do
 					(
-						if i == 1 then nodes[i].transform = tms[i]
-						else nodes[i].transform = tms[i] * nodes[i].parent.transform
+						local tm = copy tms[i]
+						if i == 1 then
+						(
+							tm.row4 = tm.row4 * hipsRate
+							nodes[i].transform = tm
+						)
+						else
+						(
+							if not c[5] and restIdx[i] > 0 then tm.row4 = restLocal[restIdx[i]].row4
+							nodes[i].transform = tm * nodes[i].parent.transform
+						)
 					)
 				)
 			)
