@@ -272,7 +272,8 @@ void Player::Shoot()
 
 	Vector3 lookDir = GetLookDirection();
 	Vector3 eyePos = m_position;
-	eyePos.y += EYE_HEIGHT;
+	eyePos.y += m_camera.GetEyeHeight();
+	eyePos += m_leanOffset;
 	Vector3 aimPoint = eyePos + lookDir * AIM_RAY_LENGTH;
 	Vector3 hitPos;
 	if (PhysicsWorld::GetInstance()->RayTest(eyePos + lookDir * MUZZLE_OFFSET, aimPoint, hitPos)) {

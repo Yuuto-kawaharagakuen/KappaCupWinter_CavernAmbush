@@ -21,7 +21,9 @@ namespace
 		"Assets/sprite/UI_ButtonX.DDS",
 		"Assets/sprite/UI_ButtonLT.DDS",
 		"Assets/sprite/UI_ButtonRT.DDS",
+		"Assets/sprite/UI_ButtonLBRB.DDS",
 	};
+	const float GUIDE_ICON_WIDTH_RATES[] = { 1.0f, 1.0f, 1.0f, 1.0f, 2.0f };
 	const float GUIDE_ICON_X = 878.0f;
 	const float GUIDE_TOP_Y = 350.0f;
 	const float GUIDE_ROW_SPACING = 54.0f;
@@ -97,8 +99,8 @@ namespace
 
 	const Vector3 STATUS_PILL_POSITION = { 0.0f, 438.0f, 0.0f };
 	const Vector2 STATUS_PILL_SIZE = { 300.0f, 118.0f };
-	const Vector3 STATUS_DIVE_POSITION = { -64.0f, 488.0f, 0.0f };
-	const Vector3 STATUS_NO_SHOT_POSITION = { -85.0f, 438.0f, 0.0f };
+	const Vector3 STATUS_DIVE_POSITION = { -72.0f, 488.0f, 0.0f };
+	const Vector3 STATUS_NO_SHOT_POSITION = { -97.0f, 438.0f, 0.0f };
 	const float STATUS_TEXT_SCALE = 0.85f;
 	const Vector4 STATUS_DIVE_COLOR = { 1.0f, 0.8f, 0.2f, 1.0f };
 	const Vector4 STATUS_NO_SHOT_COLOR = { 1.0f, 1.0f, 1.0f, 0.8f };
@@ -520,7 +522,10 @@ void PlayerUI::InitGuide()
 	for (int i = 0; i < GUIDE_ROW_NUM; i++) {
 		Vector3 iconPosition = MakePosition(GUIDE_ICON_X, GUIDE_TOP_Y - GUIDE_ROW_SPACING * i);
 		for (int button = 0; button < enGuideButton_Num; button++) {
-			InitSprite(m_guideRows[i].icons[button], GUIDE_ICON_PATHS[button], GUIDE_ICON_SIZE, iconPosition);
+			float widthRate = GUIDE_ICON_WIDTH_RATES[button];
+			Vector2 size = { GUIDE_ICON_SIZE.x * widthRate, GUIDE_ICON_SIZE.y };
+			Vector3 position = MakePosition(GUIDE_ICON_X - GUIDE_ICON_SIZE.x * 0.5f * (widthRate - 1.0f), GUIDE_TOP_Y - GUIDE_ROW_SPACING * i);
+			InitSprite(m_guideRows[i].icons[button], GUIDE_ICON_PATHS[button], size, position);
 		}
 		InitText(m_guideRows[i].label, L"", iconPosition, GUIDE_TEXT_SCALE, WHITE, enFontType::Bold);
 	}
@@ -531,17 +536,12 @@ void PlayerUI::UpdateGuide(float deltaTime)
 	GuideEntry entries[GUIDE_ROW_NUM];
 	int count = 0;
 	if (m_player->IsDiving()) {
-		if (m_player->IsReloading()) {
-			entries[count++] = { enGuideButton_X, L"リロード中", true };
-		}
-		else if (m_player->GetAmmo() < m_player->GetMaxAmmo()) {
-			entries[count++] = { enGuideButton_X, L"リロード", false };
-		}
 		entries[count++] = { enGuideButton_B, L"浮上する", false };
 	}
 	else {
 		entries[count++] = { enGuideButton_RT, L"射撃", m_player->GetAmmo() <= 0 };
 		entries[count++] = { enGuideButton_LT, L"スコープ", false };
+		entries[count++] = { enGuideButton_LBRB, L"リーン", false };
 		entries[count++] = { enGuideButton_B, L"潜る", false };
 	}
 
@@ -565,7 +565,8 @@ void PlayerUI::UpdateGuide(float deltaTime)
 
 		float y = GUIDE_TOP_Y - GUIDE_ROW_SPACING * i;
 		float width = static_cast<float>(wcslen(entry.text)) * GUIDE_CHAR_WIDTH * GUIDE_TEXT_SCALE;
-		float x = GUIDE_ICON_X - GUIDE_ICON_SIZE.x * 0.5f - GUIDE_TEXT_GAP - width;
+		float iconLeft = GUIDE_ICON_X + GUIDE_ICON_SIZE.x * 0.5f - GUIDE_ICON_SIZE.x * GUIDE_ICON_WIDTH_RATES[row.button];
+		float x = iconLeft - GUIDE_TEXT_GAP - width;
 		row.label.SetText(entry.text);
 		row.label.SetPosition(MakePosition(x, y + GUIDE_TEXT_OFFSET_Y));
 		SetTextAlpha(row.label, WHITE, alpha);
@@ -978,7 +979,7 @@ void PlayerUI::InitStageInfo()
 		bars[i]->SetMulColor(colors[i]);
 		bars[i]->Update();
 	}
-	InitText(m_bossLabel, L"BOSS", BOSS_LABEL_POSITION, BOSS_LABEL_SCALE, WHITE, enFontType::Bold);
+	InitText(m_bossLabel, L"砂賊の頭目",BOSS_LABEL_POSITION, BOSS_LABEL_SCALE, WHITE, enFontType::Bold);
 }
 
 void PlayerUI::SetEnemyCount(int count, bool hasEnemies)

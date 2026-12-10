@@ -38,7 +38,7 @@ private:
 	SpriteRender m_grade;
 	SpriteRender m_vignette;
 	SpriteRender m_titleLine;
-	SpriteRender m_menuBar;
+	SpriteRender m_buttonA;
 	FontRender m_titleText;
 	FontRender m_stageText;
 	FontRender m_tipLabel;

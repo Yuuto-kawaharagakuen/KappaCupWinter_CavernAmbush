@@ -37,7 +37,7 @@ private:
 	static const int RELOAD_SEGMENT_NUM = 10;
 	static const int CROSS_LINE_NUM = 4;
 	static const int DAMAGE_POPUP_NUM = 16;
-	static const int GUIDE_ROW_NUM = 3;
+	static const int GUIDE_ROW_NUM = 4;
 
 	enum EnGuideButton
 	{
@@ -45,6 +45,7 @@ private:
 		enGuideButton_X,
 		enGuideButton_LT,
 		enGuideButton_RT,
+		enGuideButton_LBRB,
 		enGuideButton_Num,
 	};
 

@@ -41,18 +41,18 @@ namespace
 	const float STAGE_START = 0.35f;
 	const Vector4 STAGE_COLOR = { 0.85f, 0.75f, 0.6f, 1.0f };
 
-	const float MENU_Y = 40.0f;
-	const float MENU_SCALE = 1.15f * DisplayFont::SCALE;
-	const float MENU_START = 0.45f;
+	const float MENU_START = 1.1f;
 	const float MENU_FADE_TIME = 0.3f;
-	const float MENU_BAR_OFFSET_Y = -30.0f;
-	const Vector2 MENU_BAR_SIZE = { 520.0f, 70.0f };
-	const Vector4 MENU_BAR_COLOR = { 1.0f, 0.75f, 0.35f, 0.16f };
-	const Vector4 SELECTED_COLOR = { 1.0f, 0.85f, 0.4f, 1.0f };
+	const float MENU_PULSE_PERIOD = 1.6f;
+	const Vector3 BUTTON_POSITION = { 700.0f, -492.0f, 0.0f };
+	const float BUTTON_SIZE = 56.0f;
+	const Vector2 PROMPT_POSITION = { 740.0f, -476.0f };
+	const float PROMPT_SCALE = 0.7f * DisplayFont::SCALE;
+	const Vector4 PROMPT_COLOR = { 0.9f, 0.85f, 0.75f, 1.0f };
 	const float SELECT_POP_DECAY = 10.0f;
 
-	const float TIP_LABEL_Y = -220.0f;
-	const float TIP_TEXT_Y = -275.0f;
+	const float TIP_LABEL_Y = -40.0f;
+	const float TIP_TEXT_Y = -95.0f;
 	const float TIP_LABEL_SCALE = 0.7f * DisplayFont::SCALE;
 	const float TIP_TEXT_SCALE = 0.75f * DisplayFont::SCALE;
 	const float TIP_START = 0.7f;
@@ -70,22 +70,22 @@ namespace
 	const Vector4 DUST_COLOR = { 0.9f, 0.62f, 0.45f, 1.0f };
 
 	const wchar_t* const COMMON_TIPS[] = {
-		L"潜っている間は敵の弾が当たらない 危ないと思ったらすぐ潜ろう",
-		L"弾は潜っている間にXでリロードできる",
-		L"潜ったまま正面から近づくと気づかれる 横や後ろから回り込もう",
-		L"LB RBでリーン 物陰から体を少しだけ出して撃てる",
+		L"潜っている間は、敵の弾が当たらない。危ないと思ったら、すぐに潜ろう。",
+		L"弾は、潜っている間に自動でリロードされる。",
+		L"潜ったまま正面から近づくと、気づかれる。横や後ろから回り込もう。",
+		L"LB・RBでリーン。物陰から体を少しだけ出して撃てる。",
 	};
 	const wchar_t* const STAGE1_TIPS[] = {
-		L"ランタンの光は奥へ続く道しるべ",
-		L"門の横の木箱の陰に 潜ったときだけ通れる抜け道がある",
+		L"ランタンの光は、奥へ続く道しるべ。",
+		L"門の横の木箱の陰に、潜ったときだけ通れる抜け道がある。",
 	};
 	const wchar_t* const STAGE2_TIPS[] = {
-		L"盾持ち兵は正面の弾を防ぐ 潜って背後に回り込もう",
-		L"隊長は物陰に隠れる 顔を出した瞬間を狙おう",
+		L"盾持ち兵は、正面からの弾を防ぐ。潜って背後に回り込もう。",
+		L"隊長は物陰に隠れる。顔を出した瞬間を狙おう。",
 	};
 	const wchar_t* const BOSS_TIPS[] = {
-		L"ボスが手榴弾を投げてきたら潜ってやり過ごそう",
-		L"物陰に隠れながら 下から狙い撃とう",
+		L"ボスが手榴弾を投げてきたら、潜ってやり過ごそう。",
+		L"物陰に隠れながら、下から狙い撃とう。",
 	};
 
 	template <size_t N>
@@ -159,8 +159,8 @@ bool GameOver::Start()
 	m_vignette.Init("Assets/sprite/UI_Vignette.DDS", SCREEN_WIDTH, SCREEN_HEIGHT);
 	m_titleLine.Init("Assets/sprite/UI_White.DDS", TITLE_LINE_SIZE.x, TITLE_LINE_SIZE.y);
 	m_titleLine.SetPosition(TITLE_LINE_POSITION);
-	m_menuBar.Init("Assets/sprite/UI_White.DDS", MENU_BAR_SIZE.x, MENU_BAR_SIZE.y);
-	m_menuBar.SetPosition({ 0.0f, MENU_Y + MENU_BAR_OFFSET_Y, 0.0f });
+	m_buttonA.Init("Assets/sprite/UI_ButtonA.DDS", BUTTON_SIZE, BUTTON_SIZE);
+	m_buttonA.SetPosition(BUTTON_POSITION);
 	UpdateOverlay();
 
 	m_titleText.SetFontType(DisplayFont::TYPE);
@@ -185,6 +185,8 @@ bool GameOver::Start()
 
 	m_menuText.SetFontType(DisplayFont::TYPE);
 	m_menuText.SetText(MENU_LABEL);
+	m_menuText.SetScale(PROMPT_SCALE);
+	m_menuText.SetPosition({ PROMPT_POSITION.x, PROMPT_POSITION.y, 0.0f });
 
 	for (auto& dust : m_dusts) {
 		InitDust(dust, true);
@@ -283,16 +285,17 @@ void GameOver::UpdateIntro()
 
 void GameOver::UpdateMenu(float deltaTime)
 {
-	float menuRate = EaseOutCubic(MathUtil::Clamp01((m_timer - INTRO_DELAY - MENU_START) / MENU_FADE_TIME));
+	float time = m_timer - INTRO_DELAY - MENU_START;
+	float appear = MathUtil::Clamp01(time / MENU_FADE_TIME);
+	float pulse = 0.55f + 0.45f * (0.5f + 0.5f * sinf((time - MENU_FADE_TIME) * Math::PI2 / MENU_PULSE_PERIOD));
+	float alpha = appear * (time >= MENU_FADE_TIME && !m_isDecided ? pulse : 1.0f);
 	m_selectPop *= expf(-SELECT_POP_DECAY * deltaTime);
-	float scale = MENU_SCALE + m_selectPop * 0.15f;
-	m_menuText.SetScale(scale);
-	m_menuText.SetPosition({ DisplayFont::MeasureCenterX(MENU_LABEL, scale) - (1.0f - menuRate) * 40.0f, MENU_Y, 0.0f });
-	m_menuText.SetColor(Premul(SELECTED_COLOR, menuRate));
-	m_menuText.SetShadowParam(true, 2.0f, { 0.0f, 0.0f, 0.0f, 0.6f * menuRate });
-	m_menuBar.SetScale({ 0.8f + 0.2f * menuRate + m_selectPop * 0.05f, 1.0f, 1.0f });
-	m_menuBar.SetMulColor(WithAlpha(MENU_BAR_COLOR, menuRate));
-	m_menuBar.Update();
+	float squash = 1.0f - 0.1f * m_selectPop;
+	m_buttonA.SetScale({ squash, squash, 1.0f });
+	m_buttonA.SetMulColor({ 1.0f, 1.0f, 1.0f, alpha });
+	m_buttonA.Update();
+	m_menuText.SetColor(Premul(PROMPT_COLOR, alpha));
+	m_menuText.SetShadowParam(true, 2.0f, { 0.0f, 0.0f, 0.0f, 0.6f * alpha });
 }
 
 void GameOver::UpdateExit()
@@ -352,7 +355,7 @@ void GameOver::Render(RenderContext& rc)
 		m_stageText.Draw(rc);
 	}
 	if (time > MENU_START) {
-		m_menuBar.Draw(rc);
+		m_buttonA.Draw(rc);
 		m_menuText.Draw(rc);
 	}
 	if (time > TIP_START) {

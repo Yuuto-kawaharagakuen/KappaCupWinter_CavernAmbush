@@ -166,6 +166,28 @@ New-ButtonIcon "UI_ButtonX" "X" 40 95 200 $false
 New-ButtonIcon "UI_ButtonLT" "LT" 70 70 78 $true
 New-ButtonIcon "UI_ButtonRT" "RT" 70 70 78 $true
 
+function New-BumperPair([string]$name) {
+	$bmp, $g = New-Canvas 192 96
+	$g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+	$fill = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(235, 70, 70, 78))
+	$edge = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 245, 240, 230)), 5
+	$font = New-Object System.Drawing.Font "Arial", 26, ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
+	$format = New-Object System.Drawing.StringFormat
+	$format.Alignment = [System.Drawing.StringAlignment]::Center
+	$format.LineAlignment = [System.Drawing.StringAlignment]::Center
+	$labels = @("LB", "RB")
+	for ($i = 0; $i -lt 2; $i++) {
+		$x = 6 + $i * 96
+		$path = New-RoundPath $x 24 84 50 18
+		$g.FillPath($fill, $path)
+		$g.DrawPath($edge, $path)
+		$g.DrawString($labels[$i], $font, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF $x, 24, 84, 52), $format)
+	}
+	Save-Png $bmp $g $name
+}
+
+New-BumperPair "UI_ButtonLBRB"
+
 function New-CheckBox([string]$name, [bool]$isChecked) {
 	$bmp, $g = New-Canvas 64 64
 	$box = New-RoundPath 8 12 44 44 7
