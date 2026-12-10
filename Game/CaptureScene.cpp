@@ -17,6 +17,7 @@
 namespace
 {
 	const wchar_t* const CAPTURE_ARG = L"-capture";
+	const wchar_t* const DELAY_ARG = L"-delay";
 	const wchar_t* const SHIELD_MOUNT_BONE = L"ShieldMount";
 	const char* const SHIELD_MODEL_PATH = "Assets/modelData/Prop_RiotShield.tkm";
 	const char* const CLIP_NAMES[] = { "Idle", "Walk", "Shoot", "Death", "Look", "Aim", "AimWalk", "Run", "Back", "StrafeL", "StrafeR", "Hit", "AimIdle", "CrouchAim" };
@@ -34,6 +35,7 @@ namespace
 	const float BOSS_BREAK_SHOT_OFFSETS[] = { 0.2f, 0.6f, 1.0f, 1.4f, 1.6f, 1.9f, 2.2f, 2.5f, 2.9f, 3.4f, 4.0f, 4.6f, 5.2f, 6.0f, 8.0f, 10.0f, 12.0f, 14.0f, 16.0f, 18.0f, 20.0f, 22.0f, 24.0f, 26.0f, 28.0f, 30.0f };	const float ROCKET_FIRE_TIME = 2.0f;
 	const float ROCKET_SHOT_TIMES[] = { 2.15f, 2.3f };
 	const Vector3 STAGE1_GATE_POSITION = { 3580.0f, 0.0f, 0.0f };
+	const Vector3 BOSS_ROOM_GATE_POSITION = { -1960.0f, 8.0f, 0.0f };
 	const Vector3 BOSS_GATE_VIEWS[] = {
 		{ -700.0f, 150.0f, 0.0f },
 		{ -380.0f, 150.0f, 160.0f },
@@ -96,6 +98,10 @@ CaptureScene::~CaptureScene()
 bool CaptureScene::Start()
 {
 	m_subject = GetSubject();
+	std::wstring delay = GetArgAfter(GetCommandLineW(), DELAY_ARG);
+	if (!delay.empty()) {
+		m_elapsed = -static_cast<float>(_wtof(delay.c_str()));
+	}
 	m_outputDir = L"Capture\\" + m_subject + L"\\";
 	CreateDirectoryW(L"Capture", nullptr);
 	CreateDirectoryW(m_outputDir.c_str(), nullptr);
@@ -175,7 +181,14 @@ bool CaptureScene::Start()
 	}
 
 	m_stage = NewGO<Stage>(0, ObjectName::STAGE);
-	m_stage->Load(GameFlow::GetLevelPath(m_subject == L"bossgate" ? 1 : 0));
+	int captureStage = 0;
+	if (m_subject == L"bossgate") {
+		captureStage = 1;
+	}
+	if (m_subject == L"roomgate") {
+		captureStage = 2;
+	}
+	m_stage->Load(GameFlow::GetLevelPath(captureStage));
 	g_camera3D->SetNear(CAMERA_NEAR);
 	g_camera3D->SetFar(CAMERA_FAR);
 	g_camera3D->SetUp(Vector3::Up);
@@ -193,12 +206,17 @@ bool CaptureScene::Start()
 		}
 	}
 
-	if (m_subject == L"bossgate" || m_subject == L"gate1") {
+	if (m_subject == L"bossgate" || m_subject == L"gate1" || m_subject == L"roomgate") {
 		m_isTimed = true;
 		Vector3 door = m_subject == L"gate1" ? STAGE1_GATE_POSITION : m_stage->GetBossDoorPosition();
-		Vector3 target = door + Vector3(80.0f, 140.0f, 0.0f);
+		float side = 1.0f;
+		if (m_subject == L"roomgate") {
+			door = BOSS_ROOM_GATE_POSITION;
+			side = -1.0f;
+		}
+		Vector3 target = door + Vector3(80.0f * side, 140.0f, 0.0f);
 		for (const Vector3& offset : BOSS_GATE_VIEWS) {
-			m_views.push_back({ door + offset, target });
+			m_views.push_back({ door + Vector3(offset.x * side, offset.y, offset.z), target });
 		}
 		for (size_t i = 0; i < m_views.size(); i++) {
 			m_timedShots.push_back(2.0f + i * 1.0f);
@@ -357,6 +375,12 @@ void CaptureScene::Update()
 				}
 				return true;
 			});
+		}
+		if ((m_bossBreakTime > 0.0f && m_elapsed < m_bossBreakTime) || (m_subject == L"clear" && m_killTime > 0.0f)) {
+			Player* player = FindGO<Player>(ObjectName::PLAYER);
+			if (player != nullptr) {
+				player->SetCutscene(true);
+			}
 		}
 		if (m_bossBreakTime > 0.0f && m_elapsed >= m_bossBreakTime) {
 			m_bossBreakTime = 0.0f;
