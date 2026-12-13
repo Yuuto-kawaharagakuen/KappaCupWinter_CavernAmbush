@@ -24,6 +24,10 @@ namespace
 	const float CAMERA_NEAR = 0.5f;
 	const float CAMERA_FAR = 20000.0f;
 	const float FLOOR_RAY_LENGTH = 3000.0f;
+	const wchar_t* const PATH_FILE = L"Capture\\path.txt";
+	const int PATH_START_WAIT = 60;
+	const int PATH_FRAME_WAIT = 1;
+	const float PATH_VIDEO_FPS = 30.0f;
 	const float SUBJECT_OFFSET = 180.0f;
 	const float SETTLE_TIME = 0.4f;
 	const Vector3 FILL_LIGHT_OFFSET = { 0.0f, 260.0f, 120.0f };
@@ -182,7 +186,7 @@ bool CaptureScene::Start()
 
 	m_stage = NewGO<Stage>(0, ObjectName::STAGE);
 	int captureStage = 0;
-	if (m_subject == L"bossgate") {
+	if (m_subject == L"bossgate" || m_subject == L"path2") {
 		captureStage = 1;
 	}
 	if (m_subject == L"roomgate") {
@@ -192,6 +196,18 @@ bool CaptureScene::Start()
 	g_camera3D->SetNear(CAMERA_NEAR);
 	g_camera3D->SetFar(CAMERA_FAR);
 	g_camera3D->SetUp(Vector3::Up);
+
+	if (m_subject == L"path" || m_subject == L"path2") {
+		m_isPath = true;
+		m_pathWait = PATH_START_WAIT;
+		g_gameTime->EnableFixedFrameDeltaTime(1.0f / (PATH_VIDEO_FPS * (PATH_FRAME_WAIT + 1)));
+		if (!LoadPathShots()) {
+			PostQuitMessage(0);
+			return true;
+		}
+		SetPathCamera();
+		return true;
+	}
 
 	m_center = m_stage->GetPlayerStartPosition();
 	const std::vector<Vector3>& lamps = m_stage->GetLampPositions();
@@ -247,6 +263,58 @@ bool CaptureScene::Start()
 	m_fillLight->SetAffectPowParam(1.5f);
 	m_fillLight->Update();
 	return true;
+}
+
+bool CaptureScene::LoadPathShots()
+{
+	std::ifstream stream(PATH_FILE);
+	PathShot shot;
+	while (stream >> shot.frameNum) {
+		for (int i = 0; i < 2; i++) {
+			stream >> shot.eye[i].x >> shot.eye[i].y >> shot.eye[i].z;
+			stream >> shot.target[i].x >> shot.target[i].y >> shot.target[i].z;
+		}
+		if (!stream) {
+			break;
+		}
+		m_pathShots.push_back(shot);
+	}
+	return !m_pathShots.empty();
+}
+
+void CaptureScene::SetPathCamera()
+{
+	const PathShot& shot = m_pathShots[m_pathShotIndex];
+	float rate = static_cast<float>(m_pathFrame) / static_cast<float>(max(shot.frameNum - 1, 1));
+	g_camera3D->SetPosition(shot.eye[0] + (shot.eye[1] - shot.eye[0]) * rate);
+	g_camera3D->SetTarget(shot.target[0] + (shot.target[1] - shot.target[0]) * rate);
+	g_camera3D->SetUp(Vector3::Up);
+}
+
+void CaptureScene::UpdatePath()
+{
+	if (m_pathShotIndex >= static_cast<int>(m_pathShots.size())) {
+		return;
+	}
+	if (m_pathWait > 0) {
+		m_pathWait--;
+		return;
+	}
+	wchar_t name[64];
+	swprintf_s(name, L"%02d_%04d.bmp", m_pathShotIndex, m_pathFrame);
+	SaveWindowImage(m_outputDir + name);
+
+	m_pathWait = PATH_FRAME_WAIT;
+	m_pathFrame++;
+	if (m_pathFrame >= m_pathShots[m_pathShotIndex].frameNum) {
+		m_pathFrame = 0;
+		m_pathShotIndex++;
+		if (m_pathShotIndex >= static_cast<int>(m_pathShots.size())) {
+			PostQuitMessage(0);
+			return;
+		}
+	}
+	SetPathCamera();
 }
 
 void CaptureScene::InitSubject()
@@ -361,6 +429,10 @@ void CaptureScene::UpdateShield()
 void CaptureScene::Update()
 {
 	float deltaTime = g_gameTime->GetFrameDeltaTime();
+	if (m_isPath) {
+		UpdatePath();
+		return;
+	}
 	if (m_isTimed) {
 		m_elapsed += min(deltaTime, 0.1f);
 		if (m_killTime > 0.0f && m_elapsed >= m_killTime) {
@@ -491,7 +563,7 @@ void CaptureScene::Update()
 
 void CaptureScene::Render(RenderContext& rc)
 {
-	if (m_isTimed) {
+	if (m_isTimed || m_isPath) {
 		return;
 	}
 	m_model.Draw(rc);

@@ -44,6 +44,16 @@ private:
 		std::wstring label;
 	};
 
+	struct PathShot
+	{
+		int frameNum;
+		Vector3 eye[2];
+		Vector3 target[2];
+	};
+
+	bool LoadPathShots();
+	void SetPathCamera();
+	void UpdatePath();
 	void InitSubject();
 	void BuildShots();
 	void BeginShot();
@@ -80,4 +90,9 @@ private:
 	int m_stageMoveIndex = 0;
 	std::vector<std::pair<Vector3, Vector3>> m_views;
 	bool m_isRocketFlying = false;
+	bool m_isPath = false;
+	std::vector<PathShot> m_pathShots;
+	int m_pathShotIndex = 0;
+	int m_pathFrame = 0;
+	int m_pathWait = 0;
 };
