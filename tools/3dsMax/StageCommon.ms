@@ -401,7 +401,7 @@ fn addPropClusters clusters root =
 				append points [wx / G_SCALE, wy / G_SCALE]
 				continue
 			)
-			local wz = (floorHeight (wx / G_SCALE) (wy / G_SCALE)) * G_SCALE - 2.0 + (if item.count >= 5 then item[5] else 0.0)
+			local wz = if item.count >= 5 then (floorHeight (wx / G_SCALE) (wy / G_SCALE)) * G_SCALE - 2.0 + item[5] else (seatHeight item[1] wx wy floorHeight G_SCALE) - 2.0
 			local p = Point name:item[1] pos:[0, 0, 0] size:60 box:true cross:false
 			if (findItem scaledProps item[1]) > 0 do
 			(

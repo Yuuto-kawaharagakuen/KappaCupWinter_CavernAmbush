@@ -29,6 +29,7 @@
     <ClCompile Include="Soldier.cpp" />
     <ClCompile Include="Boss.cpp" />
     <ClCompile Include="Grenade.cpp" />
+    <ClCompile Include="Campfire.cpp" />
     <ClCompile Include="Rocket.cpp" />
     <ClCompile Include="ExplosionFx.cpp" />
     <ClCompile Include="ForwardModel.cpp" />
@@ -63,6 +64,7 @@
     <ClInclude Include="Soldier.h" />
     <ClInclude Include="Boss.h" />
     <ClInclude Include="Grenade.h" />
+    <ClInclude Include="Campfire.h" />
     <ClInclude Include="Rocket.h" />
     <ClInclude Include="ExplosionFx.h" />
     <ClInclude Include="ForwardModel.h" />

@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include "Campfire.h"
+
 class Stage : public IGameObject
 {
 public:
@@ -76,14 +78,6 @@ private:
 		ModelRender model;
 	};
 
-	struct Campfire
-	{
-		ForwardModel flames[3];
-		std::unique_ptr<PointLight> light;
-		Vector3 position = Vector3::Zero;
-		float phase = 0.0f;
-	};
-
 	struct Vista
 	{
 		ModelRender floor;
@@ -98,7 +92,6 @@ private:
 
 	void InitVista(const char* levelFilePath);
 	void AddCampfire(const Vector3& position);
-	void UpdateCampfires(float deltaTime);
 	void AddLantern(const Vector3& position);
 	static bool IsBoxProp(const wchar_t* name);
 	void AddBoxProp(const LevelObjectData& objData);
@@ -126,7 +119,6 @@ private:
 	float m_lanternEmission = 1.0f;
 	std::vector<std::unique_ptr<Campfire>> m_campfires;
 	std::unique_ptr<Vista> m_vista;
-	float m_campfireEmission = 1.0f;
 	BoxCollider m_barrierCollider;
 	RigidBody m_barrierRigidBody;
 	Vector3 m_playerStartPosition = Vector3::Zero;

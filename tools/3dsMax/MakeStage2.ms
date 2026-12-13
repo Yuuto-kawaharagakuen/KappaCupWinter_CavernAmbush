@@ -187,7 +187,7 @@
 	local propClusters = #(
 		#([-3000, -20], #(#("Prop_SandbagStraight", 0, 0, 70))),
 		#([-2950, -600], #(#("Prop_Crate", 0, 0, 15), #("Prop_WoodBarrel", 95, 40, 0), #("Prop_RifleLean", -15, 48, 180), #("Prop_Stool", -85, 75, 30), #("Prop_Bucket", -100, -20, 0), #("Prop_JerrycanGreen", 45, -65, 25))),
-		#([-180, 760], #(#("Prop_FirePit", 0, 0, 30), #("Campfire", 0, 0, 0), #("Prop_BrassPot", -80, -40, 15), #("Prop_EnamelPot", 70, -75, 200), #("Prop_Branches", -200, -60, 70), #("Prop_Basket", 35, 225, 10))),
+		#([-180, 760], #(#("Prop_FirePit", 0, 0, 30), #("Campfire", 0, 0, 0), #("Prop_BrassPot", -80, -40, 15), #("Prop_EnamelPot", 92, -52, 200), #("Prop_Branches", -200, -60, 70), #("Prop_Basket", 35, 225, 10))),
 		#([-180, 760], #(#("Prop_Rug", 175, 40, 95), #("Prop_Bedroll", 240, 100, 82, 2), #("Prop_Rug", -60, 175, -20), #("Prop_Blanket", 120, -150, -35), #("Prop_Stool", -150, 95, 18), #("Prop_Stool", 30, -180, 12), #("Prop_Stool", -125, -140, -40), #("Prop_Rifle", 180, 40, 60, 6), #("Prop_SaberLean", -125, -110, 180))),
 		#([-20, 1000], #(#("Prop_Shelf", -40, 45, "wall"), #("Prop_Shelf", 65, 30, "wall"), #("Prop_CeramicPot", -140, 20, 0), #("Prop_CeramicPot", -175, -35, 0), #("Prop_Table", 40, -90, -6), #("Prop_EnamelPot", 55, -90, 40, 53), #("Prop_Saber", 22, -96, 95, 53), #("Prop_Basket", 150, -40, 15), #("Prop_WoodBarrel", 165, 45, 0))),
 		#([-1900, 2100], #(#("Prop_Cloth", -110, 140, "wall"), #("Prop_Rug", 10, 30, 40), #("Prop_Bedroll", -60, 40, 40, 2), #("Prop_Bedroll", 30, 110, 58, 2), #("Prop_Blanket", -30, -70, 20), #("Prop_Blanket", 90, 30, -15, 2), #("Prop_Basket", -150, -40, 0), #("Prop_Bucket", 60, -90, 0), #("Prop_RifleLean", -60, 160, "wall"), #("Prop_RifleLean", 20, 175, "wall"), #("Prop_Saber", -20, -60, 35, 8))),

@@ -154,18 +154,7 @@ namespace
 	const float VISTA_LAMP_HEIGHT = 235.0f;
 	const Vector3 VISTA_BARRIER_SIZE = { 40.0f, 400.0f, 400.0f };
 	const float VISTA_BARRIER_OUTSET = 35.0f;
-
-	const char* const CAMPFIRE_FLAME_PATH = "Assets/modelData/MuzzleFlash.tkm";
-	const float CAMPFIRE_EMISSION = 1.5f;
-	const int CAMPFIRE_FLAME_NUM = 3;
-	const float CAMPFIRE_FLAME_BASE_Y = 8.0f;
-	const Vector3 CAMPFIRE_FLAME_SCALE = { 2.2f, 2.2f, 2.3f };
-	const float CAMPFIRE_FLAME_TILT = 10.0f;
-	const float CAMPFIRE_LIGHT_HEIGHT = 70.0f;
-	const Vector3 CAMPFIRE_LIGHT_COLOR = { 3.2f, 2.0f, 1.0f };
-	const float CAMPFIRE_LIGHT_RANGE = 380.0f;
-	const float CAMPFIRE_LIGHT_POW = 2.0f;
-	const float CAMPFIRE_FLICKER = 0.1f;
+	const float CAMPFIRE_PHASE_STEP = 2.7f;
 }
 
 Stage::Stage()
@@ -403,65 +392,8 @@ void Stage::InitVista(const char* levelFilePath)
 void Stage::AddCampfire(const Vector3& position)
 {
 	auto campfire = std::make_unique<Campfire>();
-	campfire->position = position;
-	campfire->phase = static_cast<float>(m_campfires.size()) * 2.7f;
-	m_campfireEmission = CAMPFIRE_EMISSION;
-	for (int i = 0; i < CAMPFIRE_FLAME_NUM; i++) {
-		ModelInitData initData;
-		initData.m_tkmFilePath = CAMPFIRE_FLAME_PATH;
-		initData.m_fxFilePath = EMISSIVE_SHADER_PATH;
-		initData.m_vsEntryPointFunc = "VSMain";
-		initData.m_psEntryPointFunc = "PSMain";
-		initData.m_expandConstantBuffer = &m_campfireEmission;
-		initData.m_expandConstantBufferSize = sizeof(m_campfireEmission);
-		initData.m_alphaBlendMode = AlphaBlendMode_Add;
-		initData.m_isDepthWrite = false;
-		initData.m_cullMode = D3D12_CULL_MODE_NONE;
-		campfire->flames[i].Init(initData);
-	}
-	campfire->light = std::make_unique<PointLight>();
-	campfire->light->Init();
-	Vector3 lightPosition = position;
-	lightPosition.y += CAMPFIRE_LIGHT_HEIGHT;
-	campfire->light->SetPosition(lightPosition);
-	campfire->light->SetColor(CAMPFIRE_LIGHT_COLOR);
-	campfire->light->SetRange(CAMPFIRE_LIGHT_RANGE);
-	campfire->light->SetAffectPowParam(CAMPFIRE_LIGHT_POW);
-	campfire->light->Update();
+	campfire->Init(position, static_cast<float>(m_campfires.size()) * CAMPFIRE_PHASE_STEP);
 	m_campfires.push_back(std::move(campfire));
-	UpdateCampfires(0.0f);
-}
-
-void Stage::UpdateCampfires(float deltaTime)
-{
-	for (auto& campfire : m_campfires) {
-		campfire->phase += deltaTime;
-		float t = campfire->phase;
-		float flicker = (sinf(t * 13.0f) + sinf(t * 7.3f + 1.0f) * 0.7f + sinf(t * 21.0f + 2.0f) * 0.4f) / 2.1f;
-		for (int i = 0; i < CAMPFIRE_FLAME_NUM; i++) {
-			float offset = static_cast<float>(i) * 2.1f;
-			float wave = sinf(t * (9.0f + i * 2.3f) + offset);
-			float stretch = 1.0f + 0.22f * wave + 0.1f * sinf(t * 17.0f + offset * 1.7f);
-			float width = 1.0f - 0.12f * wave;
-			Quaternion up;
-			up.SetRotationDegX(-90.0f + CAMPFIRE_FLAME_TILT * sinf(t * 3.1f + offset));
-			Quaternion yaw;
-			yaw.SetRotationDegY(120.0f * i + 25.0f * sinf(t * 1.7f + offset));
-			Quaternion rotation;
-			rotation.Multiply(up, yaw);
-			Vector3 flamePosition = campfire->position;
-			flamePosition.y += CAMPFIRE_FLAME_BASE_Y;
-			flamePosition.x += 6.0f * sinf(t * 2.3f + offset);
-			flamePosition.z += 6.0f * cosf(t * 1.9f + offset);
-			ForwardModel& flame = campfire->flames[i];
-			flame.SetPosition(flamePosition);
-			flame.SetRotation(rotation);
-			flame.SetScale({ CAMPFIRE_FLAME_SCALE.x * width, CAMPFIRE_FLAME_SCALE.y * width, CAMPFIRE_FLAME_SCALE.z * stretch });
-			flame.Update();
-		}
-		campfire->light->SetColor(CAMPFIRE_LIGHT_COLOR * (1.0f + CAMPFIRE_FLICKER * flicker));
-		campfire->light->Update();
-	}
 }
 
 bool Stage::IsBoxProp(const wchar_t* name)
@@ -604,7 +536,9 @@ void Stage::Update()
 			instanceNo++;
 		}
 	}
-	UpdateCampfires(g_gameTime->GetFrameDeltaTime());
+	for (auto& campfire : m_campfires) {
+		campfire->Update(g_gameTime->GetFrameDeltaTime());
+	}
 	if (m_vista != nullptr) {
 		for (auto& light : m_vista->lights) {
 			light->Update();
@@ -624,9 +558,7 @@ void Stage::Render(RenderContext& rc)
 		lantern->rope.Draw(rc);
 	}
 	for (auto& campfire : m_campfires) {
-		for (auto& flame : campfire->flames) {
-			flame.Draw(rc);
-		}
+		campfire->Draw(rc);
 	}
 	if (m_hasOutdoorModel) {
 		g_renderingEngine->AddRenderObject(&m_outdoorModel);

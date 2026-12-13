@@ -1,4 +1,32 @@
 ﻿global G_DRAPE_PROPS = #("Prop_Rug", "Prop_Blanket")
+global G_SEAT_PROPS = #(
+	#("Prop_FirePit", 74.0, 7.0),
+	#("Prop_BrassPot", 15.0, 2.5),
+	#("Prop_EnamelPot", 13.0, 2.0),
+	#("Prop_CeramicPot", 33.0, 2.0),
+	#("Prop_Bucket", 18.0, 2.0),
+	#("Prop_Basket", 22.0, 2.0),
+	#("Prop_Stool", 32.0, 2.0)
+)
+
+fn seatHeight nm wx wy floorFn gScale =
+(
+	local h = (floorFn (wx / gScale) (wy / gScale)) * gScale
+	for s in G_SEAT_PROPS where s[1] == nm do
+	(
+		for ring in #(0.5, 1.0) do
+		(
+			for a = 0 to 337 by 22.5 do
+			(
+				local x = wx + s[2] * ring * (cos a)
+				local y = wy + s[2] * ring * (sin a)
+				h = amin h ((floorFn (x / gScale) (y / gScale)) * gScale)
+			)
+		)
+		h -= s[3]
+	)
+	h
+)
 
 fn buildDrapeMesh drapes nm floorFn gScale texDir fxFile =
 (
