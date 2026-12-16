@@ -32,7 +32,7 @@ void EnemyBase::InitBase(const char* modelPath, int maxHp, float radius, float h
 	m_maxHp = maxHp;
 	m_hp = maxHp;
 	m_radius = radius;
-	m_height = height;
+	m_hitHeight = height;
 	m_model.SetRaytracingWorld(false);
 	m_model.Init(modelPath, animationClips, numAnimationClips);
 	m_charaCon.Init(radius, height, m_position);
@@ -89,7 +89,7 @@ bool EnemyBase::HitTest(const Vector3& start, const Vector3& end, float radius, 
 	}
 
 	float bodyRate = 1.0f;
-	bool isBodyHit = HitUtil::SegmentCapsule(start, end, radius, m_position, m_radius, m_height, bodyRate);
+	bool isBodyHit = HitUtil::SegmentCapsule(start, end, radius, m_position, m_radius, m_hitHeight, bodyRate);
 	float guardRate = 1.0f;
 	bool isGuardHit = HitTestGuard(start, end, radius, guardRate);
 	if (isGuardHit && (!isBodyHit || guardRate <= bodyRate)) {

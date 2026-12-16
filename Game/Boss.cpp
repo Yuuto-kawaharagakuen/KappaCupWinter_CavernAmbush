@@ -607,7 +607,7 @@ bool Boss::IsGroundPathClear(const Vector3& from, const Vector3& to, Vector3* fl
 		Vector3 point = from + delta * (static_cast<float>(i) / steps);
 		bool isFound = false;
 		float floorY = ProbeFloorY(point, from.y, isFound);
-		if (!isFound || fabsf(floorY - previousY) > GROUND_STEP_LIMIT || fabsf(floorY - from.y) > GROUND_HEIGHT_LIMIT) {
+		if (!isFound || floorY - previousY > GROUND_STEP_LIMIT || floorY - from.y > GROUND_HEIGHT_LIMIT) {
 			return false;
 		}
 		previousY = floorY;

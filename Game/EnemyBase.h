@@ -59,6 +59,14 @@ protected:
 	}
 	virtual void UpdateDeath();
 	virtual void UpdatePaused() {}
+	void SetHitHeight(float height)
+	{
+		m_hitHeight = height;
+	}
+	float GetHitHeight() const
+	{
+		return m_hitHeight;
+	}
 	Vector3 GetForward() const;
 	float GetSwitchDarkness() const;
 
@@ -77,7 +85,7 @@ private:
 	int m_hp = 1;
 	int m_maxHp = 1;
 	float m_radius = 0.0f;
-	float m_height = 0.0f;
+	float m_hitHeight = 0.0f;
 	float m_damageFlashTimer = 0.0f;
 	float m_deathTimer = 0.0f;
 	bool m_isInitialized = false;

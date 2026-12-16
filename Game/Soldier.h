@@ -122,6 +122,8 @@ private:
 	bool FindFloor(const Vector3& position, Vector3& floorPosition) const;
 	bool StepTo(const Vector3& target, float speed);
 	void UpdateLean(float deltaTime);
+	void InitLeanBones(Bone* bone);
+	void ApplyUpperLean();
 	void InitShield();
 	void UpdateShield();
 	bool ChooseAttackMove();
@@ -138,6 +140,7 @@ private:
 	void UpdateMark(float deltaTime);
 	void UpdatePaused() override;
 	void UpdateAnimation();
+	void UpdateHitHeight(float deltaTime);
 	void UpdateFootstep(bool isWalking, float animationSpeed, float stepInterval);
 	EnAnimationClip ChooseMoveClip(float speed, float& animationSpeed, float& stepInterval) const;
 	Vector3 GetEyePosition() const;
@@ -216,6 +219,8 @@ private:
 	int m_leanShots = 0;
 	float m_leanSide = 1.0f;
 	float m_lean = 0.0f;
+	int m_leanPivotBoneId = -1;
+	std::vector<Bone*> m_leanBones;
 	EnRocketState m_rocketState = enRocketState_Ready;
 	float m_rocketTimer = 0.0f;
 	int m_rocketBoneId = -1;

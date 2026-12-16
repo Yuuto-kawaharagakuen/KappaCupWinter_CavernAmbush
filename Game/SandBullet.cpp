@@ -1,6 +1,7 @@
 ﻿#include "stdafx.h"
 #include "SandBullet.h"
 #include "EnemyBase.h"
+#include "HitUtil.h"
 #include "PlayerUI.h"
 #include "EffectManager.h"
 #include "ObjectNames.h"
@@ -51,7 +52,7 @@ void SandBullet::Update()
 	Vector3 next = m_position + m_direction * step;
 
 	Vector3 hitPos;
-	bool isWallHit = PhysicsWorld::GetInstance()->RayTest(m_position, next, hitPos);
+	bool isWallHit = HitUtil::StaticRayTest(m_position, next, hitPos);
 	Vector3 end = isWallHit ? hitPos : next;
 
 	EnemyBase* hitEnemy = nullptr;

@@ -96,6 +96,8 @@ namespace
 	const MoveClipParam WALK_CLIP = { 140.0f, 32.0f / 30.0f };
 	const float CAPSULE_RADIUS = 30.0f;
 	const float CAPSULE_HEIGHT = 120.0f;
+	const float CROUCH_HIT_HEIGHT = 62.0f;
+	const float HIT_HEIGHT_SPEED = 480.0f;
 
 	const float WALK_SPEED = 140.0f;
 	const float ALERT_SPEED = 300.0f;
@@ -275,7 +277,8 @@ namespace
 	const float COVER_HIDE_TIME_RANGE = 1.0f;
 	const float LEAN_STEP = 80.0f;
 	const float LEAN_SPEED = 170.0f;
-	const float LEAN_ANGLE = 14.0f;
+	const float LEAN_ANGLE = 20.0f;
+	const wchar_t* const LEAN_PIVOT_BONE = L"mixamorig:Spine";
 	const float LEAN_BLEND_SPEED = 8.0f;
 	const int LEAN_SHOTS_MIN = 2;
 	const int LEAN_SHOTS_RANGE = 2;
@@ -351,6 +354,10 @@ void Soldier::OnStart()
 	m_rushStop = RUSH_STOP_MIN + Random01() * RUSH_STOP_RANGE;
 	m_waitTimer = Random01() * PATROL_WAIT_TIME;
 	m_muzzleBoneId = m_model.FindBoneID(isCaptain ? CAPTAIN_MUZZLE_BONE : MUZZLE_BONE);
+	m_leanPivotBoneId = m_model.FindBoneID(LEAN_PIVOT_BONE);
+	if (m_leanPivotBoneId >= 0) {
+		InitLeanBones(m_model.GetBone(m_leanPivotBoneId));
+	}
 	if (isShield) {
 		m_shieldMountBoneId = m_model.FindBoneID(SHIELD_MOUNT_BONE);
 		InitShield();
@@ -434,8 +441,10 @@ void Soldier::UpdateAlive()
 	m_lastMoveIntent = sqrtf(m_moveSpeed.x * m_moveSpeed.x + m_moveSpeed.z * m_moveSpeed.z);
 	UpdateLean(deltaTime);
 	UpdateAnimation();
+	UpdateHitHeight(deltaTime);
 	UpdateMark(deltaTime);
 	UpdateShield();
+	ApplyUpperLean();
 }
 
 void Soldier::UpdateAnimation()
@@ -478,6 +487,14 @@ void Soldier::UpdateAnimation()
 	}
 	m_model.SetAnimationSpeed(animationSpeed);
 	UpdateFootstep(stepInterval > 0.0f, animationSpeed, stepInterval);
+}
+
+void Soldier::UpdateHitHeight(float deltaTime)
+{
+	float target = m_currentAnimation == enAnimationClip_CrouchAim ? CROUCH_HIT_HEIGHT : CAPSULE_HEIGHT;
+	float step = HIT_HEIGHT_SPEED * deltaTime;
+	float height = GetHitHeight();
+	SetHitHeight(height + MathUtil::Clamp(target - height, -step, step));
 }
 
 Soldier::EnAnimationClip Soldier::ChooseMoveClip(float speed, float& animationSpeed, float& stepInterval) const
@@ -1385,19 +1402,39 @@ void Soldier::UpdateLean(float deltaTime)
 	m_flinch = MathUtil::Damp(m_flinch, 0.0f, FLINCH_RECOVER_SPEED, deltaTime);
 	m_rotation.SetRotationDegY(m_yaw);
 	float yawRad = Math::DegToRad(m_yaw);
-	Vector3 forward = { sinf(yawRad), 0.0f, cosf(yawRad) };
 	if (m_flinch > 0.001f) {
 		Vector3 right = { cosf(yawRad), 0.0f, -sinf(yawRad) };
 		Quaternion pitch;
 		pitch.SetRotation(right, Math::DegToRad(-FLINCH_ANGLE * m_flinch));
 		m_rotation.Multiply(pitch);
 	}
-	if (m_lean < 0.001f) {
+}
+
+void Soldier::InitLeanBones(Bone* bone)
+{
+	m_leanBones.push_back(bone);
+	for (Bone* child : bone->GetChildren()) {
+		InitLeanBones(child);
+	}
+}
+
+void Soldier::ApplyUpperLean()
+{
+	if (m_lean < 0.001f || m_leanPivotBoneId < 0) {
 		return;
 	}
-	Quaternion roll;
-	roll.SetRotation(forward, Math::DegToRad(-LEAN_ANGLE * m_leanSide * m_lean));
-	m_rotation.Multiply(roll);
+	const Matrix& pivotMatrix = m_model.GetBone(m_leanPivotBoneId)->GetLocalMatrix();
+	Vector3 pivot = { pivotMatrix.m[3][0], pivotMatrix.m[3][1], pivotMatrix.m[3][2] };
+	Matrix toPivot;
+	toPivot.MakeTranslation(pivot * -1.0f);
+	Matrix roll;
+	roll.MakeRotationAxis(Vector3::AxisZ, Math::DegToRad(-LEAN_ANGLE * m_leanSide * m_lean));
+	Matrix back;
+	back.MakeTranslation(pivot);
+	Matrix lean = toPivot * roll * back;
+	for (Bone* bone : m_leanBones) {
+		bone->SetLocalMatrix(bone->GetLocalMatrix() * lean);
+	}
 }
 
 bool Soldier::StepTo(const Vector3& target, float speed)
