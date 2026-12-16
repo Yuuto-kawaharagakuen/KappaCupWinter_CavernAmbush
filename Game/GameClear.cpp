@@ -190,7 +190,7 @@ GameClear::GameClear()
 
 GameClear::~GameClear()
 {
-	if (m_baseViewAngle > 0.0f) {
+	if (m_baseViewAngle > 0.0f && g_graphicsEngine != nullptr) {
 		g_camera3D->SetViewAngle(m_baseViewAngle);
 	}
 }

@@ -14,7 +14,7 @@ public:
 
 	static constexpr float EYE_HEIGHT = 160.0f;
 	static constexpr float SWITCH_CUT = 0.5f;
-	static constexpr float LEAN_ROLL = 9.0f;
+	static constexpr float LEAN_ROLL = 15.0f;
 
 	Player();
 	~Player();
@@ -227,6 +227,8 @@ private:
 	Quaternion m_gunRotation = Quaternion::Identity;
 	bool m_isStartDiving = false;
 	float m_lean = 0.0f;
+	float m_leanInput = 0.0f;
+	float m_leanSide = 0.0f;
 	float m_divePitch = 0.0f;
 	bool m_isFrozen = false;
 	bool m_isCutscene = false;

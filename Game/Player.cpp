@@ -10,9 +10,8 @@
 namespace
 {
 	const float START_YAW = 90.0f;
-	const float LEAN_DISTANCE = 38.0f;
-	const float LEAN_DOWN = 6.0f;
-	const float LEAN_BLEND_SPEED = 10.0f;
+	const float LEAN_PIVOT_HEIGHT = 140.0f;
+	const float LEAN_TIME = 0.18f;
 	const float FALL_RESET_DEPTH = 400.0f;
 	const float CAPSULE_RADIUS = 30.0f;
 	const float CAPSULE_HEIGHT = 110.0f;
@@ -657,6 +656,10 @@ void Player::UpdateGun()
 	rotation.Apply(right);
 	rotation.Apply(up);
 	rotation.Apply(forward);
+	Quaternion leanRoll;
+	leanRoll.SetRotation(forward, Math::DegToRad(-LEAN_ROLL * m_lean));
+	leanRoll.Apply(right);
+	leanRoll.Apply(up);
 
 	Vector3 offset;
 	offset.Lerp(aimRate, GUN_OFFSET, ADS_OFFSET);
@@ -678,11 +681,7 @@ void Player::UpdateGun()
 	gunRot.Multiply(localRot, swayRot);
 	Quaternion finalRot;
 	finalRot.Multiply(gunRot, rotation);
-	if (fabsf(m_lean) > 0.001f) {
-		Quaternion roll;
-		roll.SetRotation(forward, Math::DegToRad(-LEAN_ROLL * m_lean));
-		finalRot.Multiply(roll);
-	}
+	finalRot.Multiply(leanRoll);
 
 	m_gunPosition = gunPos;
 	m_gunRotation = finalRot;
@@ -745,15 +744,25 @@ void Player::Render(RenderContext& rc)
 void Player::UpdateLean()
 {
 	float target = 0.0f;
-	if (!IsDead() && !IsDiving() && !IsSwitching()) {
-		if (g_pad[0]->IsPress(enButtonLB1)) {
-			target -= 1.0f;
-		}
-		if (g_pad[0]->IsPress(enButtonRB1)) {
-			target += 1.0f;
-		}
+	bool isLeftPress = g_pad[0]->IsPress(enButtonLB1);
+	bool isRightPress = g_pad[0]->IsPress(enButtonRB1);
+	if (g_pad[0]->IsTrigger(enButtonLB1)) {
+		m_leanSide = -1.0f;
 	}
-	m_lean = MathUtil::Damp(m_lean, target, LEAN_BLEND_SPEED, g_gameTime->GetFrameDeltaTime());
+	else if (g_pad[0]->IsTrigger(enButtonRB1)) {
+		m_leanSide = 1.0f;
+	}
+	else if ((m_leanSide < 0.0f && !isLeftPress) || (m_leanSide > 0.0f && !isRightPress) || m_leanSide == 0.0f) {
+		m_leanSide = isLeftPress ? -1.0f : (isRightPress ? 1.0f : 0.0f);
+	}
+	if (!IsDead() && !IsDiving() && !IsSwitching()) {
+		target = m_leanSide;
+	}
+	float step = g_gameTime->GetFrameDeltaTime() / LEAN_TIME;
+	m_leanInput = MathUtil::Clamp(m_leanInput + MathUtil::Clamp(target - m_leanInput, -step, step), -1.0f, 1.0f);
+	float rest = 1.0f - fabsf(m_leanInput);
+	float amount = 1.0f - rest * rest;
+	m_lean = m_leanInput < 0.0f ? -amount : amount;
 	if (fabsf(m_lean) < 0.001f || IsDiving() || IsSwitching()) {
 		m_leanOffset = Vector3::Zero;
 		return;
@@ -762,6 +771,7 @@ void Player::UpdateLean()
 	right.Normalize();
 	Vector3 eye = m_position;
 	eye.y += m_camera.GetEyeHeight();
-	Vector3 desired = eye + right * (LEAN_DISTANCE * m_lean) - Vector3::Up * (LEAN_DOWN * fabsf(m_lean));
+	float angle = Math::DegToRad(LEAN_ROLL * m_lean);
+	Vector3 desired = eye + right * (LEAN_PIVOT_HEIGHT * sinf(angle)) - Vector3::Up * (LEAN_PIVOT_HEIGHT * (1.0f - cosf(angle)));
 	m_leanOffset = m_camera.ResolveCollision(eye, desired) - eye;
 }

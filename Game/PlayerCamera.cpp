@@ -51,7 +51,7 @@ float PlayerCamera::GetDeathRate() const
 
 PlayerCamera::~PlayerCamera()
 {
-	if (m_baseViewAngle > 0.0f) {
+	if (m_baseViewAngle > 0.0f && g_graphicsEngine != nullptr) {
 		g_camera3D->SetViewAngle(m_baseViewAngle);
 	}
 }
@@ -92,7 +92,7 @@ void PlayerCamera::Update(const Player& player)
 	}
 	if (fabsf(roll) > 0.001f) {
 		Quaternion rollRotation;
-		rollRotation.SetRotation(player.GetForward(), Math::DegToRad(roll));
+		rollRotation.SetRotation(player.GetLookDirection(), Math::DegToRad(roll));
 		rollRotation.Apply(up);
 	}
 	g_camera3D->SetUp(up);
