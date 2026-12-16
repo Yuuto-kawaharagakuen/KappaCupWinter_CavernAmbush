@@ -59,7 +59,11 @@ namespace DisplayFont
 		float x = 0.0f;
 		float right = 0.0f;
 		for (const wchar_t* c = text; *c != L'\0'; c++) {
-			auto it = glyphs.find(*c);
+			if (*c == L'\n') {
+			x = 0.0f;
+			continue;
+		}
+		auto it = glyphs.find(*c);
 			if (it == glyphs.end()) {
 				continue;
 			}

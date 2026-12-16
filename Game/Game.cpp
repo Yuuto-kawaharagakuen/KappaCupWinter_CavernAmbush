@@ -292,7 +292,7 @@ void Game::UpdateObjectives()
 	m_playerUI->SetObjective(0, soldierText, remaining == 0);
 
 	bool hasKey = m_flow->HasKey();
-	m_playerUI->SetObjective(1, L"ボス部屋へのカギを入手する", hasKey);
+	m_playerUI->SetObjective(1, L"隊長からカギを奪う", hasKey);
 
 	bool isReady = remaining == 0 && hasKey;
 	const wchar_t* next = nullptr;
@@ -306,7 +306,7 @@ void Game::UpdateObjectives()
 	}
 	else {
 		if (isReady) {
-			next = L"奥の扉からボス部屋へ向かう";
+			next = L"奥の扉から頭目のもとへ向かう";
 		}
 		else if (stage2Remaining == 0 && stage1Remaining > 0) {
 			next = L"ステージ1に戻る";
@@ -521,7 +521,7 @@ void Game::UpdateBossDoor()
 	m_doorMessageTimer = DOOR_MESSAGE_TIME;
 	if (stage1Remaining > 0 || stage2Remaining > 0) {
 		wchar_t text[64];
-		swprintf_s(text, L"兵士が残っている ステージ1 %d人 \nステージ2 %d人", stage1Remaining, stage2Remaining);
+		swprintf_s(text, L"兵士が残っている  ステージ1 %d人  ステージ2 %d人", stage1Remaining, stage2Remaining);
 		m_playerUI->ShowMessage(text, DOOR_MESSAGE_TIME);
 	}
 	else {

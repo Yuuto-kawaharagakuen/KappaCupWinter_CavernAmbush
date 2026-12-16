@@ -80,8 +80,9 @@ namespace
 	const Vector4 AMMO_MAX_COLOR = { 1.0f, 1.0f, 1.0f, 0.65f };
 	const float AMMO_PUNCH_DECAY = 10.0f;
 	const float AMMO_PUNCH_SCALE = 0.18f;
-	const Vector3 AMMO_HINT_POSITION = { -150.0f, -70.0f, 0.0f };
-	const float AMMO_HINT_SCALE = 0.6f;
+	const wchar_t* const AMMO_HINT_TEXT = L"B で潜ってリロード";
+	const float AMMO_HINT_Y = -70.0f;
+	const float AMMO_HINT_SCALE = 0.75f * DisplayFont::SCALE;
 	const float AMMO_HINT_BLINK_SPEED = 6.0f;
 
 	const Vector2 CROSS_LINE_SIZE = { 8.0f, 20.0f };
@@ -99,9 +100,11 @@ namespace
 
 	const Vector3 STATUS_PILL_POSITION = { 0.0f, 438.0f, 0.0f };
 	const Vector2 STATUS_PILL_SIZE = { 300.0f, 118.0f };
-	const Vector3 STATUS_DIVE_POSITION = { -72.0f, 488.0f, 0.0f };
-	const Vector3 STATUS_NO_SHOT_POSITION = { -97.0f, 438.0f, 0.0f };
-	const float STATUS_TEXT_SCALE = 0.85f;
+	const wchar_t* const STATUS_DIVE_TEXT = L"潜行中";
+	const wchar_t* const STATUS_NO_SHOT_TEXT = L"射撃不可";
+	const float STATUS_DIVE_Y = 488.0f;
+	const float STATUS_NO_SHOT_Y = 438.0f;
+	const float STATUS_TEXT_SCALE = 0.95f * DisplayFont::SCALE;
 	const Vector4 STATUS_DIVE_COLOR = { 1.0f, 0.8f, 0.2f, 1.0f };
 	const Vector4 STATUS_NO_SHOT_COLOR = { 1.0f, 1.0f, 1.0f, 0.8f };
 	const float STATUS_FADE_SPEED = 6.0f;
@@ -130,8 +133,7 @@ namespace
 	const float POPUP_HEIGHT_OFFSET = 30.0f;
 
 	const float MESSAGE_Y = 240.0f;
-	const float MESSAGE_SCALE = 0.85f;
-	const float MESSAGE_CHAR_WIDTH = 42.0f;
+	const float MESSAGE_SCALE = 0.95f * DisplayFont::SCALE;
 	const float MESSAGE_FADE_TIME = 0.4f;
 	const float SURFACE_BLOCKED_MESSAGE_TIME = 1.2f;
 	const Vector4 MESSAGE_COLOR = { 1.0f, 0.85f, 0.45f, 1.0f };
@@ -257,7 +259,7 @@ bool PlayerUI::Start()
 	for (auto& popup : m_damagePopups) {
 		InitText(popup.font, L"", Vector3::Zero, POPUP_SCALE, POPUP_COLOR, enFontType::Bold);
 	}
-	InitText(m_messageText, L"", MakePosition(0.0f, MESSAGE_Y), MESSAGE_SCALE, MESSAGE_COLOR, enFontType::Bold);
+	InitText(m_messageText, L"", MakePosition(0.0f, MESSAGE_Y), MESSAGE_SCALE, MESSAGE_COLOR, DisplayFont::TYPE);
 	InitStageInfo();
 	InitAreaTitle();
 	return true;
@@ -347,7 +349,7 @@ void PlayerUI::InitAmmo()
 
 	InitText(m_ammoValue, L"", MakePosition(AMMO_TEXT_RIGHT, AMMO_VALUE_Y), AMMO_VALUE_SCALE, WHITE, enFontType::Bold);
 	InitText(m_ammoMax, L"", MakePosition(AMMO_TEXT_RIGHT, AMMO_VALUE_Y), AMMO_VALUE_SCALE, AMMO_MAX_COLOR, enFontType::Bold);
-	InitText(m_ammoHint, L"B で潜ってリロード", AMMO_HINT_POSITION, AMMO_HINT_SCALE, AMMO_EMPTY_COLOR, enFontType::Bold);
+	InitText(m_ammoHint, AMMO_HINT_TEXT, MakePosition(DisplayFont::MeasureCenterX(AMMO_HINT_TEXT, AMMO_HINT_SCALE), AMMO_HINT_Y), AMMO_HINT_SCALE, AMMO_EMPTY_COLOR, DisplayFont::TYPE);
 }
 
 void PlayerUI::InitCrosshair()
@@ -369,8 +371,8 @@ void PlayerUI::InitCrosshair()
 void PlayerUI::InitStatus()
 {
 	InitSprite(m_statusPill, "Assets/sprite/UI_Pill.DDS", STATUS_PILL_SIZE, STATUS_PILL_POSITION);
-	InitText(m_statusDiveText, L"潜行中", STATUS_DIVE_POSITION, STATUS_TEXT_SCALE, STATUS_DIVE_COLOR, enFontType::Bold);
-	InitText(m_statusNoShotText, L"射撃不可", STATUS_NO_SHOT_POSITION, STATUS_TEXT_SCALE, STATUS_NO_SHOT_COLOR, enFontType::Bold);
+	InitText(m_statusDiveText, STATUS_DIVE_TEXT, MakePosition(0.0f, STATUS_DIVE_Y), STATUS_TEXT_SCALE, STATUS_DIVE_COLOR, DisplayFont::TYPE);
+	InitText(m_statusNoShotText, STATUS_NO_SHOT_TEXT, MakePosition(0.0f, STATUS_NO_SHOT_Y), STATUS_TEXT_SCALE, STATUS_NO_SHOT_COLOR, DisplayFont::TYPE);
 }
 
 void PlayerUI::InitReload()
@@ -433,9 +435,8 @@ void PlayerUI::NotifyHit(const void* source, const Vector3& worldPosition, int d
 
 void PlayerUI::ShowMessage(const wchar_t* text, float duration)
 {
-	float width = static_cast<float>(wcslen(text)) * MESSAGE_CHAR_WIDTH;
 	m_messageText.SetText(text);
-	m_messageText.SetPosition(MakePosition(-width * 0.5f, MESSAGE_Y));
+	m_messageText.SetPosition(MakePosition(DisplayFont::MeasureCenterX(text, MESSAGE_SCALE), MESSAGE_Y));
 	m_messageTimer = duration;
 }
 
@@ -753,9 +754,9 @@ void PlayerUI::UpdateStatus(float deltaTime)
 	m_statusPill.SetPosition(STATUS_PILL_POSITION + slide);
 	m_statusPill.SetMulColor(WithAlpha(WHITE, m_statusAlpha));
 	m_statusPill.Update();
-	m_statusDiveText.SetPosition(STATUS_DIVE_POSITION + slide);
+	m_statusDiveText.SetPosition(MakePosition(DisplayFont::MeasureCenterX(STATUS_DIVE_TEXT, STATUS_TEXT_SCALE), STATUS_DIVE_Y) + slide);
 	SetTextAlpha(m_statusDiveText, STATUS_DIVE_COLOR, m_statusAlpha);
-	m_statusNoShotText.SetPosition(STATUS_NO_SHOT_POSITION + slide);
+	m_statusNoShotText.SetPosition(MakePosition(DisplayFont::MeasureCenterX(STATUS_NO_SHOT_TEXT, STATUS_TEXT_SCALE), STATUS_NO_SHOT_Y) + slide);
 	SetTextAlpha(m_statusNoShotText, STATUS_NO_SHOT_COLOR, m_statusAlpha);
 }
 
