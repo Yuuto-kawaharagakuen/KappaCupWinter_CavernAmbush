@@ -69,7 +69,7 @@ namespace
 
 	BOOL CALLBACK FindThreadWindow(HWND hwnd, LPARAM param)
 	{
-		if (IsWindowVisible(hwnd) && GetWindow(hwnd, GW_OWNER) == nullptr) {
+		if (IsWindowVisible(hwnd) && GetWindow(hwnd, GW_OWNER) == nullptr && (GetWindowLongW(hwnd, GWL_STYLE) & WS_CAPTION) == WS_CAPTION) {
 			*reinterpret_cast<HWND*>(param) = hwnd;
 			return FALSE;
 		}
